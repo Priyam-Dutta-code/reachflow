@@ -196,13 +196,21 @@ def send_now(
             {"message": "No email credits left. Top up to continue.", "reason": "credits_exhausted", "action": "upgrade"},
         )
 
-    try:
-        smtp_password = get_secret_manager().decrypt(current_user.gmail_password)
-    except RuntimeError as exc:
-        raise HTTPException(500, str(exc)) from exc
+    has_oauth = bool(current_user.gmail_oauth_refresh_token)
+    smtp_password = ""
+    if not has_oauth:
+        try:
+            smtp_password = get_secret_manager().decrypt(current_user.gmail_password)
+        except RuntimeError as exc:
+            raise HTTPException(500, str(exc)) from exc
 
-    if not current_user.sender_email or not smtp_password:
-        raise HTTPException(400, "Connect a sender email and Gmail app password before sending.")
+    sender_ready = bool(current_user.sender_email or current_user.gmail_oauth_email)
+    if not sender_ready or not (has_oauth or smtp_password):
+        raise HTTPException(
+            400,
+            "Connect Gmail in Settings before sending "
+            "(or add the advanced app-password fallback).",
+        )
 
     eligible = eligible_leads_query(db, current_user.id, campaign_id).count()
     if eligible <= 0:
