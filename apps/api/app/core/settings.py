@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     enable_background_worker: bool = False  # true in compose; false on Render
     enable_selenium_sources: bool = False
     allow_docs: bool | None = None  # default: docs only outside production
+    # Only enable when a trusted edge proxy overwrites X-Forwarded-For;
+    # otherwise clients can spoof it to bypass rate limits.
+    trust_proxy_headers: bool = False
 
     @field_validator("database_url")
     @classmethod
@@ -72,7 +75,8 @@ class Settings(BaseSettings):
     @field_validator("cashfree_env", mode="before")
     @classmethod
     def _v_cf_env(cls, v: str) -> str:
-        return (v or "TEST").strip().upper()
+        value = (v or "TEST").strip().upper()
+        return {"SANDBOX": "TEST", "PRODUCTION": "PROD", "LIVE": "PROD"}.get(value, value)
 
     # ── Derived ─────────────────────────────────────────────────────
     @computed_field  # type: ignore[prop-decorator]
@@ -103,6 +107,32 @@ class Settings(BaseSettings):
             origins.add(app_url)
         return sorted(origins)
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def payments_enabled(self) -> bool:
+        return bool(self.cashfree_app_id and self.cashfree_secret_key)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_user and self.smtp_password)
+
+    def config_warnings(self) -> list[str]:
+        """Non-fatal gaps that silently disable features — logged at boot
+        and surfaced (as booleans only) on /health."""
+        warnings: list[str] = []
+        if not self.smtp_configured:
+            warnings.append("SMTP not configured: verification/reset emails will not send")
+        if bool(self.cashfree_app_id) != bool(self.cashfree_secret_key):
+            warnings.append("Cashfree partially configured: set both APP_ID and SECRET_KEY")
+        elif self.payments_enabled and not self.cashfree_webhook_secret:
+            warnings.append("CASHFREE_WEBHOOK_SECRET not set: webhook falls back to secret key")
+        if not self.cron_secret:
+            warnings.append("CRON_SECRET not set: scheduled sends/follow-ups will not tick")
+        if not self.alert_email:
+            warnings.append("ALERT_EMAIL not set: feedback/ops alerts have no inbox")
+        return warnings
+
     def boot_problems(self) -> list[str]:
         """Hard requirements in production; warnings elsewhere."""
         problems: list[str] = []
@@ -110,6 +140,16 @@ class Settings(BaseSettings):
             problems.append("APP_ENCRYPTION_KEY is not set")
         if self.jwt_secret.strip().lower() in PLACEHOLDERS:
             problems.append("JWT_SECRET is not set")
+        elif len(self.jwt_secret) < 32:
+            problems.append("JWT_SECRET is too short (use 32+ random characters)")
+        if self.payments_enabled and self.cashfree_webhook_secret.strip().lower() in PLACEHOLDERS:
+            problems.append("CASHFREE_WEBHOOK_SECRET is a placeholder")
+        if self.is_production:
+            if self.payments_enabled and self.cashfree_env != "PROD":
+                problems.append("Cashfree credentials set but CASHFREE_ENV is not PROD")
+            # APP_URL/CRON_SECRET/SMTP gaps stay boot *warnings* (see
+            # config_warnings) so a misconfigured deploy still serves and
+            # reports via /health instead of crash-looping.
         return problems
 
 
