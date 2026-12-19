@@ -1,8 +1,10 @@
 /** Client-side CSV export (Phase 8 analytics). */
 export function toCsv(rows: Record<string, unknown>[], columns: string[]): string {
   const escape = (value: unknown): string => {
-    const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    let text = value === null || value === undefined ? "" : String(value);
+    // Neutralize spreadsheet formula injection from scraped lead data.
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const header = columns.join(",");
   const body = rows.map((row) => columns.map((col) => escape(row[col])).join(",")).join("\n");
