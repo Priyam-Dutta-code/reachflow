@@ -31,6 +31,10 @@ def migrate_sensitive_fields(user: User, db: Session) -> None:
     if sm.needs_migration(user.groq_api_key):
         user.groq_api_key = sm.encrypt(user.groq_api_key)
         changed = True
+    for field in ("gmail_oauth_refresh_token", "gmail_oauth_access_token"):
+        if sm.needs_migration(getattr(user, field, None)):
+            setattr(user, field, sm.encrypt(getattr(user, field)))
+            changed = True
     if changed:
         db.commit()
         db.refresh(user)
@@ -114,7 +118,19 @@ def update_sensitive_fields(
 ) -> None:
     """Apply profile updates; encrypts secrets, remaps plan on vertical change."""
     sm = get_secret_manager()
+    # OAuth connection fields are owned by the integrations flow; a profile
+    # payload must never set or clear them (or identity/billing fields).
+    protected = {
+        "id", "email", "password_hash", "email_verified_at", "plan", "plan_key",
+        "credits", "leads_quota", "leads_used", "emails_sent", "subscription_id",
+        "subscription_end", "billing_period_start", "cashfree_customer", "created_at",
+        "gmail_oauth_email", "gmail_oauth_refresh_token", "gmail_oauth_access_token",
+        "gmail_oauth_access_token_expires_at", "gmail_oauth_scopes",
+        "gmail_oauth_connected_at",
+    }
     for field, value in fields.items():
+        if field in protected:
+            continue
         if field == "vertical":
             next_vertical = normalize_vertical(value)
             if next_vertical == normalize_vertical(user.vertical):
@@ -146,7 +162,7 @@ def user_dict(user: User) -> dict:
         missing_setup.append("sender_profile")
     if not user.sender_email:
         missing_setup.append("sender_email")
-    if not user.gmail_password:
+    if not user.gmail_password and not user.gmail_oauth_refresh_token:
         missing_setup.append("gmail_connection")
     if not (user.groq_api_key or user.sender_profile):
         missing_setup.append("ai_personalization")
@@ -175,6 +191,13 @@ def user_dict(user: User) -> dict:
         "sender_profile": user.sender_profile,
         "onboarded": bool(user.sender_name and user.sender_email),
         "has_gmail_password": bool(user.gmail_password),
+        "has_gmail_oauth": bool(user.gmail_oauth_refresh_token),
+        "gmail_oauth_email": user.gmail_oauth_email,
+        "gmail_oauth_connected_at": str(user.gmail_oauth_connected_at)
+        if user.gmail_oauth_connected_at else None,
+        # Send-only OAuth cannot read the inbox; reply detection needs the
+        # legacy app-password fallback (see docs/GMAIL_OAUTH.md).
+        "gmail_reply_detection_available": bool(user.gmail_password),
         "has_groq_api_key": bool(user.groq_api_key),
         "subscription_end": str(user.subscription_end) if user.subscription_end else None,
         "billing_period_start": str(user.billing_period_start) if user.billing_period_start else None,
