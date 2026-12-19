@@ -17,8 +17,8 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
-          background: "#FAFAF7",
-          fontFamily: "Georgia, serif",
+          background: "#0A0B0E",
+          fontFamily: "Arial, sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
@@ -27,8 +27,8 @@ export default function OpengraphImage() {
               width: 64,
               height: 64,
               borderRadius: 14,
-              background: "#0E6F5C",
-              color: "#FFFFFF",
+              background: "#1FCB9F",
+              color: "#0A0B0E",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -38,14 +38,14 @@ export default function OpengraphImage() {
           >
             R
           </div>
-          <div style={{ fontSize: 40, fontWeight: 700, color: "#121915" }}>ReachFlow</div>
+          <div style={{ fontSize: 40, fontWeight: 700, color: "#F2F5F3" }}>ReachFlow</div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ fontSize: 76, fontWeight: 700, color: "#121915", lineHeight: 1.05 }}>
+          <div style={{ fontSize: 76, fontWeight: 700, color: "#F2F5F3", lineHeight: 1.05 }}>
             Find the right inboxes.
           </div>
-          <div style={{ fontSize: 76, fontWeight: 700, color: "#0E6F5C", lineHeight: 1.05 }}>
+          <div style={{ fontSize: 76, fontWeight: 700, color: "#1FCB9F", lineHeight: 1.05 }}>
             Send emails that get answered.
           </div>
         </div>
@@ -55,14 +55,14 @@ export default function OpengraphImage() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            borderTop: "2px solid #E6E4DD",
+            borderTop: "2px solid #262B31",
             paddingTop: 28,
-            color: "#6B7672",
+            color: "#8A938E",
             fontSize: 28,
           }}
         >
           <div>Lead discovery · AI drafting · compliant campaigns</div>
-          <div style={{ color: "#0E6F5C" }}>Five workflows, one workspace</div>
+          <div style={{ color: "#1FCB9F" }}>Five workflows, one workspace</div>
         </div>
       </div>
     ),
