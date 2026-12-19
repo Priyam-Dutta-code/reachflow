@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
+import { GmailConnect, GMAIL_CALLBACK_MESSAGES } from "@/components/GmailConnect";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -94,6 +95,25 @@ function OnboardingInner() {
   const [resendingVerify, setResendingVerify] = useState(false);
   const seeded = useRef(false);
   const planParam = searchParams.get("plan");
+  const gmailOutcome = useRef(searchParams.get("gmail"));
+  const gmailReason = useRef(searchParams.get("reason"));
+
+  // Gmail OAuth callback landing (?gmail=connected|error&reason=…)
+  useEffect(() => {
+    if (!gmailOutcome.current) return;
+    if (gmailOutcome.current === "connected") {
+      toast("Gmail connected — campaigns will send from your inbox.", "success");
+      void reload();
+    } else {
+      toast(
+        GMAIL_CALLBACK_MESSAGES[gmailReason.current || ""] ||
+          "Gmail connection didn't complete. You can retry below or do it later in Settings.",
+        "error"
+      );
+    }
+    gmailOutcome.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // seed form state from the profile once
   useEffect(() => {
@@ -342,22 +362,12 @@ function OnboardingInner() {
             <div className="mt-6">
               <h1 className="font-display text-2xl font-semibold text-ink">Optional connections</h1>
               <p className="mt-2 text-sm leading-6 text-muted">
-                Both are optional today. Gmail unlocks real sending; your own Groq key gives drafting
-                its own quota. Stored encrypted, never shown back.
+                Both are optional today. Connect Gmail unlocks real sending from your own
+                inbox; your own Groq key gives drafting its own quota. Stored encrypted,
+                never shown back.
               </p>
               <div className="mt-5 space-y-4">
-                <Field
-                  label="Gmail app password"
-                  htmlFor="gmail_password"
-                  hint="Google Account → Security → App passwords. Needed only when you start sending."
-                >
-                  <PasswordInput
-                    id="gmail_password"
-                    value={gmailPassword}
-                    onChange={(e) => setGmailPassword(e.target.value)}
-                    autoComplete="off"
-                  />
-                </Field>
+                <GmailConnect user={user} returnTo="onboarding" onChanged={reload} />
                 <Field label="Groq API key" htmlFor="groq_key" hint="console.groq.com — free tier. Drafting works without it.">
                   <PasswordInput
                     id="groq_key"
@@ -366,6 +376,29 @@ function OnboardingInner() {
                     autoComplete="off"
                   />
                 </Field>
+                <details className="rounded-card border border-line bg-bg p-4">
+                  <summary className="cursor-pointer text-sm font-medium text-ink">
+                    Advanced: Gmail app-password fallback
+                  </summary>
+                  <p className="mt-2 text-[13px] leading-5 text-muted">
+                    Only if Connect Gmail is unavailable, or to enable reply detection
+                    later. Connect Gmail above is the recommended path.
+                  </p>
+                  <div className="mt-3">
+                    <Field
+                      label="Gmail app password"
+                      htmlFor="gmail_password"
+                      hint="Google Account → Security → App passwords."
+                    >
+                      <PasswordInput
+                        id="gmail_password"
+                        value={gmailPassword}
+                        onChange={(e) => setGmailPassword(e.target.value)}
+                        autoComplete="off"
+                      />
+                    </Field>
+                  </div>
+                </details>
               </div>
               <div className="mt-6 flex gap-3">
                 <Button variant="secondary" onClick={() => setStep(1)}>
