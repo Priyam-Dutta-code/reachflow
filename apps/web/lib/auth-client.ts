@@ -33,6 +33,8 @@ export type ApiUser = {
   onboarded: boolean;
   has_gmail_password: boolean;
   has_groq_api_key: boolean;
+  subscription_end: string | null;
+  billing_period_start: string | null;
   missing_setup: string[];
   entitlements: Record<string, unknown>;
 };
