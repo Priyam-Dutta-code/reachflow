@@ -559,6 +559,19 @@ def matching_plan_key(vertical: str | None, plan_type) -> str:
     return _legacy_plan_key(vertical, plan_type)
 
 
+def equivalent_plan(vertical: str | None, current_plan: dict) -> dict:
+    """Plan in ``vertical`` worth no more than ``current_plan``.
+
+    Vertical switches must never upgrade entitlements for free: mapping by
+    broad plan_type alone turned a mid-tier plan into another vertical's top
+    tier. Cap by price instead.
+    """
+    normalized = normalize_vertical(vertical)
+    budget = float(current_plan.get("amount") or 0)
+    candidates = [p for p in PLAN_CATALOG[normalized] if float(p["amount"]) <= budget]
+    return deepcopy(candidates[-1] if candidates else PLAN_CATALOG[normalized][0])
+
+
 def get_plan(plan_key: str | None, vertical: str | None = None) -> dict:
     if plan_key in PLAN_INDEX:
         return deepcopy(PLAN_INDEX[plan_key])
