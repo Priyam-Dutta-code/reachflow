@@ -1,5 +1,11 @@
 # ReachFlow — Phase 0 Baseline Audit
 
+> **Status update (2026-12-20):** this document is historical. The current
+> state — what was unfinished, what the completion pass fixed, verification
+> evidence, and the remaining operator-only steps — is in
+> [`COMPLETION_REPORT.md`](../COMPLETION_REPORT.md). Where this file
+> disagrees with that report, the report wins.
+
 > Static + boot-level audit performed during Phase 0. A full click-through against live data
 > still requires real credentials (see "Local run status"). Findings below come from a complete
 > read of the codebase, a clean frontend production build, and a successful backend boot.
