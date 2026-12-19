@@ -105,5 +105,19 @@ def check_replies_endpoint(
                 "action": "upgrade",
             },
         )
+    if not current_user.gmail_password:
+        # Connect Gmail is send-only by design (inbox-read scopes require a
+        # restricted-scope security assessment), so reply detection cannot
+        # run for OAuth-only users. Say so instead of silently no-oping.
+        raise HTTPException(
+            409,
+            {
+                "message": "Reply detection needs inbox access, which Connect Gmail "
+                "(send-only) does not request. Add the advanced app-password "
+                "fallback in Settings to enable reply checks.",
+                "reason": "reply_detection_unavailable",
+                "action": "connect_app_password",
+            },
+        )
     background_tasks.add_task(_check_replies_with_session, current_user.id)
     return {"message": "Reply check started in the background"}
