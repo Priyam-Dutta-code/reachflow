@@ -15,7 +15,7 @@ export function LegalLayout({
   return (
     <div className="bg-bg text-ink">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+      <main id="main-content" tabIndex={-1} className="mx-auto outline-none w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="max-w-[68ch]">
           <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-3 text-sm text-muted">Last updated {updated}</p>
@@ -31,7 +31,7 @@ export function LegalSection({ heading, children }: { heading: string; children:
   return (
     <section>
       <h2 className="font-display text-xl font-semibold tracking-tight text-ink">{heading}</h2>
-      <div className="mt-3 space-y-3 text-[15px] leading-7 text-ink-soft">{children}</div>
+      <div className="mt-3 space-y-3 text-body leading-7 text-ink-soft">{children}</div>
     </section>
   );
 }
