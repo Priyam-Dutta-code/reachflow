@@ -38,10 +38,20 @@ def health(response: Response):
     healthy = db == "ok" and cache in ("ok", "disabled")
     if not healthy:
         response.status_code = 503
+    settings = get_settings()
     return {
         "status": "ok" if healthy else "degraded",
         "service": "ReachFlow API",
         "version": "2.0.0",
         "db": db,
         "redis": cache,
+        # Booleans only — lets the operator verify deploy config at a glance
+        # without exposing any secret material.
+        "config": {
+            "payments_enabled": settings.payments_enabled,
+            "cashfree_env": settings.cashfree_env,
+            "smtp_configured": settings.smtp_configured,
+            "cron_secret_set": bool(settings.cron_secret),
+            "alert_email_set": bool(settings.alert_email),
+        },
     }
