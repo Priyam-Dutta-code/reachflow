@@ -14,10 +14,13 @@ def outbox(monkeypatch):
     sent: list[dict] = []
     failures: dict[str, str] = {}
 
-    def fake_send(user, to_email, subject, body):
+    def fake_send(user, to_email, subject, body, list_unsubscribe=None):
         if to_email in failures:
             return False, failures[to_email]
-        sent.append({"to": to_email, "subject": subject, "body": body})
+        sent.append(
+            {"to": to_email, "subject": subject, "body": body,
+             "list_unsubscribe": list_unsubscribe}
+        )
         return True, None
 
     monkeypatch.setattr(send_engine, "send_smtp", fake_send)
