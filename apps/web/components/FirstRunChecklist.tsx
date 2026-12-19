@@ -81,7 +81,7 @@ export function FirstRunChecklist({ user }: { user: ApiUser }) {
                   <span className={cn("block text-sm font-medium", complete ? "text-muted line-through" : "text-ink")}>
                     {item.label}
                   </span>
-                  {!complete && <span className="block text-[13px] text-muted">{item.detail}</span>}
+                  {!complete && <span className="block text-body-sm text-muted">{item.detail}</span>}
                 </span>
                 {!complete && <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />}
               </Link>
