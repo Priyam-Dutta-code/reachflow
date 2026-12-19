@@ -52,6 +52,14 @@ class Settings(BaseSettings):
 
     # ── Integrations ────────────────────────────────────────────────
     groq_api_key: str = ""
+    # Gmail OAuth "Connect Gmail" (send-only gmail.send scope). Disabled-safe
+    # when unset: connect endpoint 503s and the UI explains. See
+    # docs/GMAIL_OAUTH.md for the Google Cloud setup Priyam must do.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Exact redirect URI registered in Google Cloud. Empty = derive
+    # {APP_URL}/api/proxy/api/integrations/gmail/callback (web proxy path).
+    google_redirect_uri: str = ""
     google_maps_api_key: str = ""
     apollo_api_key: str = ""
     cashfree_app_id: str = ""
@@ -114,6 +122,18 @@ class Settings(BaseSettings):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def gmail_oauth_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def gmail_oauth_redirect_uri(self) -> str:
+        if self.google_redirect_uri.strip():
+            return self.google_redirect_uri.strip()
+        return f"{self.app_url.rstrip('/')}/api/proxy/api/integrations/gmail/callback"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_user and self.smtp_password)
 
@@ -121,6 +141,11 @@ class Settings(BaseSettings):
         """Non-fatal gaps that silently disable features — logged at boot
         and surfaced (as booleans only) on /health."""
         warnings: list[str] = []
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            warnings.append(
+                "Google OAuth partially configured: set both GOOGLE_CLIENT_ID and "
+                "GOOGLE_CLIENT_SECRET or neither (Connect Gmail stays disabled)"
+            )
         if not self.smtp_configured:
             warnings.append("SMTP not configured: verification/reset emails will not send")
         if bool(self.cashfree_app_id) != bool(self.cashfree_secret_key):
