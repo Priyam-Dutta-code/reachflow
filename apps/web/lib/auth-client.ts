@@ -32,6 +32,10 @@ export type ApiUser = {
   sender_profile: string | null;
   onboarded: boolean;
   has_gmail_password: boolean;
+  has_gmail_oauth: boolean;
+  gmail_oauth_email: string | null;
+  gmail_oauth_connected_at: string | null;
+  gmail_reply_detection_available: boolean;
   has_groq_api_key: boolean;
   subscription_end: string | null;
   billing_period_start: string | null;
