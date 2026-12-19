@@ -164,7 +164,7 @@ export default function CampaignsPage() {
     }
   }
 
-  const gmailMissing = !user.has_gmail_password;
+  const gmailMissing = !user.has_gmail_oauth && !user.has_gmail_password;
 
   return (
     <AppShell>
@@ -194,7 +194,7 @@ export default function CampaignsPage() {
         {gmailMissing && (
           <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
             <p className="text-sm text-ink-soft">
-              <span className="font-medium text-ink">Sending is locked:</span> connect a Gmail app password so
+              <span className="font-medium text-ink">Sending is locked:</span> connect Gmail so
               campaigns go out through your own inbox.
             </p>
             <Link href="/settings" className={buttonClasses({ size: "sm", variant: "secondary" })}>
