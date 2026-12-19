@@ -15,8 +15,6 @@ import logging
 import smtplib
 import time
 from datetime import datetime, timedelta
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,6 +31,7 @@ from app.db.models import (
     Unsubscribe,
     User,
 )
+from app.services import gmail_oauth
 from app.services.ai_service import generate_email_for_lead, generate_followup_for_lead
 from app.services.campaign_service import (
     daily_send_budget,
@@ -121,29 +120,67 @@ def compliance_footer(user: User, recipient_email: str) -> str:
 def send_smtp(
     user: User, to_email: str, subject: str, body: str, list_unsubscribe: str | None = None
 ) -> tuple[bool, str | None]:
-    """PORTED from V1 — per-user Gmail app password, decrypted at send time."""
+    """Legacy fallback — per-user Gmail app password, decrypted at send time."""
+    stage = "connect"
     try:
         password = get_secret_manager().decrypt(user.gmail_password)
         if not password:
             return False, "Missing Gmail app password"
 
-        msg = MIMEMultipart()
-        msg["From"] = user.sender_email or user.email
-        msg["To"] = to_email
-        msg["Subject"] = subject
-        if list_unsubscribe:
-            msg["List-Unsubscribe"] = f"<{list_unsubscribe}>"
-            msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-        msg.attach(MIMEText(body, "plain"))
+        from_email = user.sender_email or user.email
+        raw = gmail_oauth.build_raw_message(from_email, to_email, subject, body, list_unsubscribe)
 
         server = smtplib.SMTP("smtp.gmail.com", 587, timeout=20)
         server.starttls()
-        server.login(user.sender_email or user.email, password)
-        server.sendmail(user.sender_email or user.email, to_email, msg.as_string())
+        server.login(from_email, password)
+        stage = "send"
+        server.sendmail(from_email, to_email, raw)
         server.quit()
         return True, None
+    except (TimeoutError, OSError) as exc:
+        if stage == "send":
+            # The message may have been accepted before the connection
+            # dropped — flag ambiguous so the caller does not retry into
+            # a duplicate.
+            return False, f"{gmail_oauth.AMBIGUOUS_PREFIX}: SMTP send timed out; delivery unknown"
+        return False, str(exc)
     except Exception as exc:
         return False, str(exc)
+
+
+# Errors that prove nothing was sent, so falling back to the app-password
+# path cannot double-send.
+_OAUTH_FALLBACK_PREFIXES = ("gmail_reconnect_required", "gmail_oauth_not_configured")
+
+
+def send_email(
+    db: Session,
+    user: User,
+    to_email: str,
+    subject: str,
+    body: str,
+    list_unsubscribe: str | None = None,
+) -> tuple[bool, str | None]:
+    """Preferred sender: Gmail OAuth (send-only) when connected, else the
+    legacy app-password SMTP path. OAuth auth/config failures fall back to
+    SMTP only when an app password exists and nothing was sent."""
+    if gmail_oauth.is_connected(user):
+        ok, err = gmail_oauth.send_via_gmail_api(db, user, to_email, subject, body, list_unsubscribe)
+        if ok:
+            return True, None
+        if user.gmail_password and (err or "").startswith(_OAUTH_FALLBACK_PREFIXES):
+            logger.warning(
+                "gmail oauth unavailable (%s); falling back to app-password SMTP",
+                (err or "").split(":")[0],
+                extra={"event": "gmail_oauth_fallback"},
+            )
+            return send_smtp(user, to_email, subject, body, list_unsubscribe)
+        return False, err
+    return send_smtp(user, to_email, subject, body, list_unsubscribe)
+
+
+def is_ambiguous_send_error(error: str | None) -> bool:
+    return bool(error) and error.startswith(gmail_oauth.AMBIGUOUS_PREFIX)
 
 
 def _record_send(
@@ -242,7 +279,7 @@ def run_campaign_batch(
 
         subject, body = generate_email_for_lead(lead, user)
         body_with_footer = body + compliance_footer(user, lead.email)
-        ok, err = send_smtp(user, lead.email, subject, body_with_footer, one_click_unsubscribe_url(user, lead.email))
+        ok, err = send_email(db, user, lead.email, subject, body_with_footer, one_click_unsubscribe_url(user, lead.email))
 
         recorded = _record_send(db, user, lead, campaign_id, subject, body_with_footer, ok, err, is_followup=False)
         if recorded:
@@ -254,6 +291,15 @@ def run_campaign_batch(
                 time.sleep(pace_seconds)
         elif not ok:
             failed += 1
+            if is_ambiguous_send_error(err):
+                # Delivery unknown: keep the claim (lead stays "sent") so a
+                # later batch cannot email this person twice. No credit is
+                # charged and the failure is in the send log for review.
+                logger.warning(
+                    "ambiguous send outcome; claim kept to prevent duplicate",
+                    extra={"event": "send_ambiguous"},
+                )
+                continue
             # Release the claim so a transient failure can retry later
             # (permanent failures are marked bounced by _handle_failure).
             lead.status = LeadStatus.pending
@@ -334,7 +380,7 @@ def process_followups(db: Session, user_id: str, batch_limit: int = 25) -> dict:
 
         subject, body = generate_followup_for_lead(lead, user)
         body_with_footer = body + compliance_footer(user, lead.email)
-        ok, err = send_smtp(user, lead.email, subject, body_with_footer, one_click_unsubscribe_url(user, lead.email))
+        ok, err = send_email(db, user, lead.email, subject, body_with_footer, one_click_unsubscribe_url(user, lead.email))
         recorded = _record_send(
             db, user, lead, lead.campaign_id, subject, body_with_footer, ok, err, is_followup=True
         )
@@ -344,6 +390,14 @@ def process_followups(db: Session, user_id: str, batch_limit: int = 25) -> dict:
             db.commit()
             sent += 1
         elif not ok:
+            if is_ambiguous_send_error(err):
+                # Delivery unknown: keep follow_up_sent claimed so the
+                # follow-up is never sent twice.
+                logger.warning(
+                    "ambiguous follow-up outcome; claim kept to prevent duplicate",
+                    extra={"event": "send_ambiguous"},
+                )
+                continue
             lead.follow_up_sent = False
             lead.follow_up_date = None
             db.commit()
@@ -358,7 +412,17 @@ def process_followups(db: Session, user_id: str, batch_limit: int = 25) -> dict:
 # ── Reply detection (PORTED, A5 fixed) ────────────────────────────────
 
 def check_replies(db: Session, user: User) -> int:
-    """Scan the user's inbox; mark replies ONLY for addresses we emailed."""
+    """Scan the user's inbox; mark replies ONLY for addresses we emailed.
+
+    IMAP/app-password only: Connect Gmail is send-only and cannot read the
+    inbox, so OAuth-only users get an honest no-op here (the API endpoint
+    explains this instead of starting a background scan)."""
+    if not user.gmail_password:
+        logger.info(
+            "reply check skipped: no app-password fallback (send-only OAuth cannot read inbox)",
+            extra={"event": "reply_check_unavailable"},
+        )
+        return 0
     inbox_senders = _imap_inbox_senders(user)
     if not inbox_senders:
         return 0
