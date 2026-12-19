@@ -230,7 +230,7 @@ export default function KitchenSinkPage() {
         <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Lead preview">
           <div className="space-y-3">
             <p className="text-sm font-medium text-ink">Maya Patel · Kinetic Studio</p>
-            <div className="rounded-card border border-line bg-bg p-4 font-mono text-[13px] leading-6 text-ink-soft">
+            <div className="rounded-card border border-line bg-bg p-4 font-mono text-body-sm leading-6 text-ink-soft">
               Subject: A practical growth idea for Kinetic Studio
               <br />
               <br />
