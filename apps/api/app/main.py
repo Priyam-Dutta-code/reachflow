@@ -14,6 +14,7 @@ from app.api.routers import (
     campaigns,
     emails,
     growth,
+    integrations,
     internal,
     leads,
     payments,
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(system.router, tags=["System"])
     app.include_router(internal.router, prefix="/internal", tags=["Internal"])
     app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
+    app.include_router(integrations.router, prefix="/api/integrations", tags=["Integrations"])
     app.include_router(leads.router, prefix="/api/leads", tags=["Leads"])
     app.include_router(campaigns.router, prefix="/api/campaigns", tags=["Campaigns"])
     app.include_router(emails.router, prefix="/api/emails", tags=["Emails"])
