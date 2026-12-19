@@ -13,8 +13,8 @@ const ITEMS: { key: string; label: string; detail: string; href: string }[] = [
   {
     key: "verified_email",
     label: "Verify your email",
-    detail: "Unlocks campaign sending. Check your inbox for the link.",
-    href: "/verify-email",
+    detail: "Unlocks campaign sending. Check your inbox, or resend from Settings.",
+    href: "/settings",
   },
   {
     key: "sender_profile",
@@ -42,9 +42,8 @@ export function FirstRunChecklist({ user }: { user: ApiUser }) {
   // sender_email is covered by the sender_profile step here
   missing.delete("sender_email");
 
-  if (missing.size === 0) return null;
-
   const done = ITEMS.filter((item) => !missing.has(item.key)).length;
+  if (done === ITEMS.length) return null;
 
   return (
     <Card className="p-5">
