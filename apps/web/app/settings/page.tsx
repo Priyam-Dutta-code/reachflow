@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { GmailConnect, GMAIL_CALLBACK_MESSAGES } from "@/components/GmailConnect";
 import { PasswordInput } from "@/components/PasswordInput";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { Badge } from "@/components/ui/Badge";
@@ -36,6 +37,13 @@ type PaymentRow = {
 
 type IntegrationResult = {
   gmail: { connected: boolean; ok: boolean; error: string | null };
+  gmail_oauth?: {
+    configured: boolean;
+    connected: boolean;
+    email: string | null;
+    ok: boolean;
+    error: string | null;
+  };
   groq: { connected: boolean; ok: boolean; error: string | null };
 };
 
@@ -75,6 +83,25 @@ export default function SettingsPage() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [seeded, setSeeded] = useState(false);
+
+  // Gmail OAuth callback landing (?gmail=connected|error&reason=…)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("gmail");
+    if (!outcome) return;
+    if (outcome === "connected") {
+      toast("Gmail connected — campaigns will send from your inbox.", "success");
+      void reload();
+    } else {
+      const reason = params.get("reason") || "";
+      toast(GMAIL_CALLBACK_MESSAGES[reason] || "Gmail connection didn't complete. Please try again.", "error");
+    }
+    params.delete("gmail");
+    params.delete("reason");
+    const query = params.toString();
+    window.history.replaceState({}, "", `/settings${query ? `?${query}` : ""}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!user || seeded) return;
@@ -303,33 +330,68 @@ export default function SettingsPage() {
         </Section>
 
         {/* integrations */}
-        <Section title="Integrations" description="Stored encrypted with your account key. Never displayed back — not even to you.">
-          <div className="space-y-2.5">
-            <IntegrationStatus label="Gmail app password" connected={user.has_gmail_password} result={testResult?.gmail} />
+        <Section
+          title="Integrations"
+          description="Connect Gmail is the recommended way to send. Tokens and keys are stored encrypted and never displayed back — not even to you."
+        >
+          <GmailConnect user={user} returnTo="settings" onChanged={reload} />
+          {testResult?.gmail_oauth?.connected && (
+            <p className="mt-2 text-[13px] text-muted" role="status">
+              Gmail connection test:{" "}
+              {testResult.gmail_oauth.ok ? (
+                <span className="font-medium text-success">working</span>
+              ) : (
+                <span className="font-medium text-danger">
+                  {testResult.gmail_oauth.error === "gmail_reconnect_required"
+                    ? "access expired — please reconnect Gmail"
+                    : testResult.gmail_oauth.error || "failed"}
+                </span>
+              )}
+            </p>
+          )}
+
+          <div className="mt-5 space-y-2.5">
             <IntegrationStatus label="Groq API key" connected={user.has_groq_api_key} result={testResult?.groq} />
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="New Gmail app password" htmlFor="s_gmail" hint="Google Account → Security → App passwords">
-              <PasswordInput id="s_gmail" autoComplete="off" value={secrets.gmail_password}
-                             onChange={(e) => setSecrets({ ...secrets, gmail_password: e.target.value })} />
-            </Field>
             <Field label="New Groq API key" htmlFor="s_groq" hint="console.groq.com — free tier">
               <PasswordInput id="s_groq" autoComplete="off" value={secrets.groq_api_key}
                              onChange={(e) => setSecrets({ ...secrets, groq_api_key: e.target.value })} />
             </Field>
           </div>
+
+          <details className="mt-5 rounded-card border border-line bg-bg p-4">
+            <summary className="cursor-pointer text-sm font-medium text-ink">
+              Advanced: Gmail app-password fallback
+            </summary>
+            <p className="mt-2 text-[13px] leading-5 text-muted">
+              Only needed if Connect Gmail is unavailable, or to enable reply detection
+              (which reads your inbox — Connect Gmail deliberately can&apos;t). Most people
+              should use Connect Gmail above instead of pasting a password here.
+            </p>
+            <div className="mt-3 space-y-2.5">
+              <IntegrationStatus label="Gmail app password" connected={user.has_gmail_password} result={testResult?.gmail} />
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="New Gmail app password" htmlFor="s_gmail" hint="Google Account → Security → App passwords">
+                <PasswordInput id="s_gmail" autoComplete="off" value={secrets.gmail_password}
+                               onChange={(e) => setSecrets({ ...secrets, gmail_password: e.target.value })} />
+              </Field>
+            </div>
+            {user.has_gmail_password && (
+              <Button className="mt-3" variant="ghost" size="sm" loading={disconnecting === "gmail_password"}
+                      onClick={() => void disconnect("gmail_password", "Gmail app password")}>
+                Remove app password
+              </Button>
+            )}
+          </details>
+
           <div className="mt-4 flex flex-wrap gap-2">
             <Button loading={savingSecrets} onClick={() => void saveSecrets()}>Save credentials</Button>
             <Button variant="secondary" loading={testing} onClick={() => void testIntegrations()}
-                    disabled={!user.has_gmail_password && !user.has_groq_api_key}>
+                    disabled={!user.has_gmail_oauth && !user.has_gmail_password && !user.has_groq_api_key}>
               Test connections
             </Button>
-            {user.has_gmail_password && (
-              <Button variant="ghost" loading={disconnecting === "gmail_password"}
-                      onClick={() => void disconnect("gmail_password", "Gmail")}>
-                Disconnect Gmail
-              </Button>
-            )}
             {user.has_groq_api_key && (
               <Button variant="ghost" loading={disconnecting === "groq_api_key"}
                       onClick={() => void disconnect("groq_api_key", "Groq")}>
