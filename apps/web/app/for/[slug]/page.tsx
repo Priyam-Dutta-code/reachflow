@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!verticalId) return {};
   const vertical = getVerticalConfig(verticalId);
   return {
-    title: `Cold email tool for ${vertical.label.toLowerCase()} — ReachFlow`,
+    title: `Cold email tool for ${vertical.label.toLowerCase()}`,
     description: vertical.landingSummary,
     alternates: { canonical: `/for/${slug}` },
   };
