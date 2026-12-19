@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function AcceptableUsePage() {
   return (
-    <LegalLayout title="Acceptable Use Policy" updated="June 2026">
+    <LegalLayout title="Acceptable Use Policy" updated="December 2026">
       <LegalSection heading="Purpose">
         <p>
           ReachFlow is for legitimate, relevant business outreach. This policy keeps the
