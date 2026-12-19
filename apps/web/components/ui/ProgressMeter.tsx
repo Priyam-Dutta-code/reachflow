@@ -20,7 +20,7 @@ export function ProgressMeter({
   return (
     <div className={className}>
       {label && (
-        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-body-sm">
           <span className="font-medium text-ink-soft">{label}</span>
           <span className="font-mono text-xs text-muted">
             {value}/{max}
