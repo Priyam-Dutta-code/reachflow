@@ -6,6 +6,8 @@ import { Check, Copy, Inbox, Play, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { LeadImport } from "@/components/LeadImport";
+import { LoadError } from "@/components/LoadError";
 import { StatusPill } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -61,6 +63,8 @@ export default function LeadStudioPage() {
 
   // results state
   const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
@@ -95,15 +99,16 @@ export default function LeadStudioPage() {
         if (source) params.set("source", source);
         if (query.trim()) params.set("q", query.trim());
         const data = await apiFetch<{ leads: Lead[]; total: number }>(`/api/leads/?${params}`);
+        setLoadError(false);
         setLeads(data.leads);
         setTotal(data.total);
         setPage(nextPage);
         setSelected(new Set());
-      } catch (error) {
-        toast(error instanceof Error ? error.message : "Could not load leads.", "error");
+      } catch {
+        setLoadError(true);
       }
     },
-    [status, source, query, toast]
+    [status, source, query]
   );
 
   useEffect(() => {
@@ -182,7 +187,7 @@ export default function LeadStudioPage() {
           audience: form.audience.trim(),
           offer: form.offer.trim(),
           goal: form.goal.trim(),
-          max: Number(form.max) || 25,
+          max: Math.max(1, effectiveMax),
           campaign_id: form.campaign_id ? Number(form.campaign_id) : null,
         }),
       });
@@ -198,6 +203,7 @@ export default function LeadStudioPage() {
   async function openPreview(lead: Lead) {
     setDrawerLead(lead);
     setPreview(null);
+    setPreviewError(false);
     setCopied(false);
     if (!lead.email) return;
     setPreviewLoading(true);
@@ -208,8 +214,8 @@ export default function LeadStudioPage() {
       });
       setPreview(draft);
       track("lead_preview");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Preview failed.", "error");
+    } catch {
+      setPreviewError(true);
     } finally {
       setPreviewLoading(false);
     }
@@ -390,11 +396,18 @@ export default function LeadStudioPage() {
               <ProgressMeter label="Searching public sources…" value={jobProgress} max={100} />
             </div>
           ) : (
-            <Button className="mt-5" loading={starting} onClick={() => void startGeneration()}>
+            <Button className="mt-5" loading={starting} disabled={remainingQuota <= 0} onClick={() => void startGeneration()}>
               <Play className="h-4 w-4" /> Generate leads
             </Button>
           )}
         </Card>
+
+        <LeadImport
+          onImported={async () => {
+            await load(1);
+            await reload();
+          }}
+        />
 
         {/* filters */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -478,7 +491,9 @@ export default function LeadStudioPage() {
         )}
 
         {/* results */}
-        {leads === null ? (
+        {leads === null && loadError ? (
+          <LoadError onRetry={() => void load(1)} />
+        ) : leads === null ? (
           <div className="divide-y divide-line rounded-card border border-line bg-surface p-4">
             <SkeletonRow /> <SkeletonRow /> <SkeletonRow /> <SkeletonRow />
           </div>
@@ -551,9 +566,13 @@ export default function LeadStudioPage() {
                   variant="secondary"
                   size="sm"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(`Subject: ${preview.subject}\n\n${preview.body}`);
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 2000);
+                    try {
+                      await navigator.clipboard.writeText(`Subject: ${preview.subject}\n\n${preview.body}`);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 2000);
+                    } catch {
+                      toast("Clipboard isn't available here — select the draft text to copy it.", "error");
+                    }
                   }}
                 >
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -567,6 +586,13 @@ export default function LeadStudioPage() {
             ) : previewLoading ? (
               <div className="rounded-card border border-line bg-bg p-4 font-mono text-[13px] text-muted" role="status">
                 Drafting…
+              </div>
+            ) : previewError ? (
+              <div className="rounded-card border border-danger/25 bg-danger-bg p-4 text-sm leading-6 text-danger" role="alert">
+                Draft preview failed.{" "}
+                <button type="button" className="font-medium underline" onClick={() => void openPreview(drawerLead)}>
+                  Try again
+                </button>
               </div>
             ) : preview ? (
               <div className="relative rounded-card border border-line bg-surface p-4 font-mono text-[13px] leading-6 text-ink-soft">
