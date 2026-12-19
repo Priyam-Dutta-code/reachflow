@@ -36,9 +36,17 @@ def unsubscribe_get(
 
 
 @router.post("/unsubscribe")
-def unsubscribe_post(
-    body: UnsubscribeRequest,
+async def unsubscribe_post(
     request: Request,
+    token: str = Query(default=""),
     db: Session = Depends(get_db),
 ):
-    return _process(body.token, request, db)
+    """Accepts JSON {token} (web page) and ?token= (RFC 8058 one-click POST
+    from mail clients, which send a form body we intentionally ignore)."""
+    if not token:
+        try:
+            payload = await request.json()
+            token = str(payload.get("token", "")) if isinstance(payload, dict) else ""
+        except Exception:
+            token = ""
+    return _process(token, request, db)

@@ -37,6 +37,10 @@ export default function ForgotPasswordPage() {
               noValidate
               onSubmit={async (event) => {
                 event.preventDefault();
+                if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+                  setError("Enter a valid email address.");
+                  return;
+                }
                 setBusy(true);
                 setError("");
                 try {
@@ -47,6 +51,10 @@ export default function ForgotPasswordPage() {
                   });
                   if (response.status === 429) {
                     setError("Too many reset requests. Wait a bit and try again.");
+                    return;
+                  }
+                  if (!response.ok) {
+                    setError("Something went wrong on our side. Please try again in a moment.");
                     return;
                   }
                   setSent(true);

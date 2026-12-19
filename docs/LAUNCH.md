@@ -49,8 +49,8 @@ fast, and indexable — they're the compounding channel. Keep them sharp:
 
 - Real, specific copy per vertical (already vertical-reshaped).
 - Add an FAQ / use-case section as you learn what each audience asks.
-- A custom domain (Appendix E #1, deferred) materially helps SEO + credibility
-  once you're actively selling — `vercel.app` is fine to start.
+- Decision (2026-12-20): stay on the Vercel URL, no custom domain. SEO works
+  from `reachflow-indol.vercel.app`; revisit only if revenue justifies it.
 
 ## 4. The job-application angle (unique to you)
 
@@ -69,10 +69,26 @@ the repo.
 - Add real, permissioned wins to the changelog/testimonials **only when true**.
   One fabricated metric poisons a credibility product — never do it.
 
-## Pre-launch checklist (depends on `CUTOVER.md` being done)
+## Pre-launch checklist (operator-only steps — code is ready)
 
-- [ ] V2 is the canonical URL; auth emails + Cashfree return URLs point at it.
-- [ ] `/demo` works with no signup; signup → first leads < 2 min.
-- [ ] Umami connected; feedback widget reaches your inbox.
-- [ ] The five `/for/*` landers are live and indexable (sitemap/robots OK).
+Exact values and dashboard locations are in `COMPLETION_REPORT.md`.
+
+- [ ] Push `complete-reachflow` to GitHub; merge/deploy so Vercel + Render pick
+      it up; confirm Render ran Alembic `0005` and `/health` shows the
+      expected `config` booleans.
+- [ ] `APP_URL` + `NEXT_PUBLIC_APP_URL` = `https://reachflow-indol.vercel.app`
+      everywhere (auth emails + Cashfree return/webhook URLs derive from it).
+- [ ] SMTP configured (verification/reset email actually sends — sending is
+      gated on verification, so this blocks real users).
+- [ ] Cashfree: KYC approved, test-mode checkout + webhook verified, then
+      production keys + `CASHFREE_ENV=PROD`; webhook URL
+      `https://reachflow-indol.vercel.app/api/proxy/api/payments/webhook`.
+- [ ] Monitored support inbox set (replace/forward `hello@reachflow.app`);
+      Terms/Privacy/AUP reviewed; GST/refund handling decided.
+- [ ] Umami connected (`NEXT_PUBLIC_UMAMI_*`); `ALERT_EMAIL` set; feedback
+      widget reaches your inbox.
+- [ ] GitHub Actions secrets for cron-tick + backup set; one backup restore
+      drill completed.
+- [ ] `/demo` works with no signup; dogfood signup → first leads → send →
+      unsubscribe on the live URL with your own Gmail app password.
 - [ ] Honesty pass: no fabricated numbers, logos, or testimonials anywhere.

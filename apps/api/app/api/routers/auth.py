@@ -101,6 +101,7 @@ def register(
         leads_quota=plan["leads_quota"],
         leads_used=0,
         emails_sent=0,
+        billing_period_start=datetime.utcnow(),
     )
     db.add(user)
     db.commit()
@@ -271,18 +272,38 @@ def change_password(
 def test_integrations(
     request: Request,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Live checks for the user's stored Gmail/Groq credentials (Settings)."""
+    """Live checks for the user's stored Gmail/Groq credentials (Settings).
+
+    Gmail OAuth is checked by refreshing its access token (no email sent);
+    the legacy app password by an SMTP login; Groq by listing models."""
     enforce_rate_limit(request, "integration_test", limit=4, window_seconds=300, identifier=current_user.id)
     import smtplib
 
     from app.core.security import get_secret_manager
 
     sm = get_secret_manager()
+    from app.services import gmail_oauth
+
     result: dict = {
         "gmail": {"connected": bool(current_user.gmail_password), "ok": False, "error": None},
+        "gmail_oauth": {
+            "configured": gmail_oauth.is_configured(),
+            "connected": gmail_oauth.is_connected(current_user),
+            "email": current_user.gmail_oauth_email,
+            "ok": False,
+            "error": None,
+        },
         "groq": {"connected": bool(current_user.groq_api_key), "ok": False, "error": None},
     }
+
+    if gmail_oauth.is_connected(current_user):
+        try:
+            gmail_oauth.get_access_token(db, current_user, force_refresh=True)
+            result["gmail_oauth"]["ok"] = True
+        except gmail_oauth.GmailOAuthError as exc:
+            result["gmail_oauth"]["error"] = exc.code
 
     if current_user.gmail_password:
         try:
@@ -333,6 +354,16 @@ def delete_account(
         Unsubscribe,
     )
 
+    # Revoke Gmail OAuth access at Google before the row (and its encrypted
+    # refresh token) disappears; best effort — deletion proceeds regardless.
+    try:
+        from app.services import gmail_oauth
+
+        if gmail_oauth.is_connected(current_user):
+            gmail_oauth.disconnect(db, current_user)
+    except Exception:
+        logger.warning("gmail oauth revoke on account delete failed", exc_info=True)
+
     user_id = current_user.id
     for model in (EmailLog, Job, Payment, AuthSession, OneTimeToken, Unsubscribe, Feedback):
         db.query(model).filter(model.user_id == user_id).delete(synchronize_session=False)
@@ -358,7 +389,7 @@ def onboard(
     db: Session = Depends(get_db),
 ):
     enforce_rate_limit(request, "auth_onboard", limit=8, window_seconds=60, identifier=current_user.id)
-    update_sensitive_fields(current_user, body.model_dump())
+    update_sensitive_fields(current_user, body.model_dump(exclude_unset=True))
     db.commit()
     db.refresh(current_user)
     return {"message": "Onboarded", "user": user_dict(current_user)}
@@ -372,11 +403,11 @@ def update_profile(
     db: Session = Depends(get_db),
 ):
     enforce_rate_limit(request, "auth_profile", limit=20, window_seconds=60, identifier=current_user.id)
-    payload = body.model_dump(exclude_none=True)
+    payload = body.model_dump(exclude_unset=True, exclude_none=True)
     if not payload:
         return {"message": "No changes submitted", "user": user_dict(current_user)}
 
-    update_sensitive_fields(current_user, payload)
+    update_sensitive_fields(current_user, payload, allow_secret_clear=True)
     db.commit()
     db.refresh(current_user)
     return {"message": "Updated", "user": user_dict(current_user)}

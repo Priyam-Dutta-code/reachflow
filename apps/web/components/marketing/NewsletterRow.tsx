@@ -44,8 +44,8 @@ export function NewsletterRow() {
         <div>
           <h2 className="font-display text-xl font-semibold text-ink">Follow the build</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Occasional notes on new features and what's working in cold outreach. No spam — the
-            irony isn't lost on us.
+            Occasional notes on new features and what&apos;s working in cold outreach. No spam — the
+            irony isn&apos;t lost on us.
           </p>
         </div>
         {done ? (

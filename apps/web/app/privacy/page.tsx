@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="June 2026">
+    <LegalLayout title="Privacy Policy" updated="December 2026">
       <LegalSection heading="Overview">
         <p>
           ReachFlow helps you discover publicly available business leads and run outreach
@@ -21,9 +21,30 @@ export default function PrivacyPage() {
         <p>
           Your account profile and sender identity, the leads and campaigns you generate, email
           activity logs (including what was sent and to whom), and any credentials you choose to
-          connect. Sensitive secrets — Gmail app passwords and API keys — are encrypted before
-          they are stored and are never displayed back, even to you. Passwords are hashed with a
+          connect. Sensitive secrets — Gmail OAuth tokens, Gmail app passwords, and API keys —
+          are encrypted before they are stored and are never displayed back, even to you.
+          Passwords are hashed with a
           modern algorithm (argon2id) and cannot be recovered, only reset.
+        </p>
+      </LegalSection>
+      <LegalSection heading="Connect Gmail (Google OAuth)">
+        <p>
+          If you connect Gmail, ReachFlow asks Google for <strong>send-only</strong> access
+          (the <code>gmail.send</code> permission, plus your email address to identify the
+          account). That lets ReachFlow send the campaigns you create from your own Gmail
+          account. ReachFlow does <strong>not</strong> request permission to read, search, or
+          modify your inbox, and never sees your Google password — approval happens on
+          Google&apos;s own consent screen. The access tokens Google issues are encrypted at
+          rest, used only to send email you initiate, and never sold or shared. You can
+          disconnect at any time in Settings (which revokes ReachFlow&apos;s access at Google)
+          or from your Google Account&apos;s third-party access page. ReachFlow&apos;s use of
+          information received from Google APIs adheres to the Google API Services User Data
+          Policy, including the Limited Use requirements.
+        </p>
+        <p>
+          Separately, an optional advanced fallback lets you store a Gmail app password; that
+          path can also check your inbox for replies to campaigns you sent. It is off unless
+          you add it yourself, and you can remove it in Settings at any time.
         </p>
       </LegalSection>
       <LegalSection heading="Lead data">
@@ -41,11 +62,30 @@ export default function PrivacyPage() {
           third-party advertising trackers run on this site.
         </p>
       </LegalSection>
+      <LegalSection heading="Service providers">
+        <p>
+          ReachFlow runs on a small set of processors: Vercel (web hosting), Render (API
+          hosting), Supabase (Postgres database), Cashfree (payments), and — only when you use
+          the relevant feature — Groq (AI drafting), Google (your own Gmail for sending, and
+          optionally Maps data), Apollo (optional lead enrichment), and Umami (privacy-first,
+          cookie-free usage analytics). We do not sell personal data.
+        </p>
+      </LegalSection>
+      <LegalSection heading="Retention">
+        <p>
+          Account, lead, campaign, and email-log data is kept while your account exists so the
+          product can show your history and enforce suppression lists. Deleting your account
+          removes these records from the live database; encrypted backups rotate out on their
+          normal schedule.
+        </p>
+      </LegalSection>
       <LegalSection heading="Your choices">
         <p>
-          Your data is scoped to your account. You can update your profile, disconnect
-          integrations at any time, sign out of all sessions, or request deletion of your
-          account and associated records via the contact address below.
+          Your data is scoped to your account. In Settings you can update your profile,
+          disconnect Gmail (revoking Google access) or remove Groq/app-password credentials
+          at any time, sign out of all sessions, export
+          your leads and send log, or delete your account and its associated records yourself —
+          no email request needed.
         </p>
       </LegalSection>
       <LegalSection heading="Contact">

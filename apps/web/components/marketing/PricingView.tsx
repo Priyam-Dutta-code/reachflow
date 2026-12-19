@@ -3,6 +3,7 @@
 /** Vertical-aware pricing wired to the live plans payload + Cashfree
  * checkout (Phase 4 API). Disabled-safe when payments aren't configured. */
 import { Check } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -34,7 +35,7 @@ type Plan = {
   };
 };
 
-type PlansPayload = { vertical: string; plans: Plan[]; credits: { id: string; name: string; amount: number; credits: number } };
+type PlansPayload = { payments_enabled?: boolean; vertical: string; plans: Plan[]; credits: { id: string; name: string; amount: number; credits: number } };
 
 declare global {
   interface Window {
@@ -63,13 +64,17 @@ const PRICING_FAQ = [
     a: "One credit = one email send (first touches and follow-ups alike). Top-ups add credits without changing your plan.",
   },
   {
-    q: "Can I change or cancel anytime?",
-    a: "Yes. Plans are monthly; switching workflows or dropping back to Free keeps your account and data.",
+    q: "Is this a subscription that auto-renews?",
+    a: "No. Each paid plan is a one-time monthly pass — no auto-debit, nothing to cancel. When the month ends you simply return to the Free plan with your account and data intact, and you can buy another month whenever you like.",
+  },
+  {
+    q: "What happens to my credits when a plan ends?",
+    a: "Credits you already have stay on your account, including top-ups. Only the plan's lead quota, campaign slots, and daily send cap return to Free levels.",
   },
 ];
 
 export function PricingView() {
-  const { user } = useAuth();
+  const { user, reload } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -78,15 +83,29 @@ export function PricingView() {
     normalizeVertical(searchParams.get("vertical"))
   );
   const [payload, setPayload] = useState<PlansPayload | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Logged-in users land on their own workflow's pricing by default.
+  useEffect(() => {
+    if (user && !searchParams.get("vertical")) {
+      setVertical(normalizeVertical(user.vertical));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.vertical]);
 
   useEffect(() => {
     setPayload(null);
+    setLoadError(false);
     fetch(`/api/proxy/api/payments/plans?vertical=${vertical}`, { cache: "no-store" })
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("plans failed");
+        return response.json();
+      })
       .then(setPayload)
-      .catch(() => toast("Could not load plans. Refresh to try again.", "error"));
-  }, [vertical, toast]);
+      .catch(() => setLoadError(true));
+  }, [vertical, reloadTick]);
 
   // returning from Cashfree: ?payment=success&order_id&plan
   useEffect(() => {
@@ -98,15 +117,34 @@ export function PricingView() {
       method: "POST",
       body: JSON.stringify({ order_id: orderId, plan }),
     })
-      .then(() => toast("Payment confirmed — your workspace has been upgraded.", "success"))
-      .catch(() => toast("Payment received. If your plan hasn't updated, refresh in a moment.", "info"));
+      .then(async () => {
+        await reload();
+        toast("Payment confirmed — your workspace has been upgraded.", "success");
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 402) {
+          toast("That payment didn't complete, so nothing was charged to your plan. You can try again.", "error");
+        } else {
+          toast("We couldn't confirm the payment yet. If money left your account, your plan will update shortly — refresh in a moment.", "info");
+        }
+      });
     window.history.replaceState({}, "", `/pricing?vertical=${vertical}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function choosePlan(plan: Plan) {
     if (!user) {
-      router.push(`/signup?vertical=${vertical}`);
+      router.push(`/signup?vertical=${vertical}&plan=${encodeURIComponent(plan.id)}`);
+      return;
+    }
+    if (
+      user &&
+      plan.amount > 0 &&
+      normalizeVertical(user.vertical) !== vertical &&
+      !window.confirm(
+        `This plan is for the ${getVerticalConfig(vertical).label} workflow. Buying it switches your workspace to that workflow. Continue?`
+      )
+    ) {
       return;
     }
     setBusyPlan(plan.id);
@@ -121,11 +159,11 @@ export function PricingView() {
         return;
       }
       track("checkout_start", { plan: plan.id, amount: plan.amount });
+      await loadCashfreeSdk();
       const order = await apiFetch<{ payment_session_id: string; cashfree_env: string }>(
         "/api/payments/create-order",
         { method: "POST", body: JSON.stringify({ plan: plan.id }) }
       );
-      await loadCashfreeSdk();
       const cashfree = window.Cashfree!({
         mode: order.cashfree_env === "PROD" ? "production" : "sandbox",
       });
@@ -172,8 +210,24 @@ export function PricingView() {
         ))}
       </div>
 
+      {payload && payload.payments_enabled === false && (
+        <div className="mt-8 rounded-card border border-line bg-surface px-4 py-3 text-sm leading-6 text-ink-soft" role="status">
+          Paid checkout is opening soon. The Free plan is fully usable today — no card needed —
+          and anything you build now carries over when you upgrade.
+        </div>
+      )}
+
       {/* plans */}
-      {!payload ? (
+      {loadError ? (
+        <Card className="mt-8 p-6 text-center">
+          <p className="text-sm leading-6 text-muted">
+            We couldn&apos;t load pricing just now. Check your connection and try again.
+          </p>
+          <Button className="mt-4" variant="secondary" onClick={() => setReloadTick((t) => t + 1)}>
+            Retry
+          </Button>
+        </Card>
+      ) : !payload ? (
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <SkeletonCard /> <SkeletonCard /> <SkeletonCard /> <SkeletonCard />
         </div>
@@ -217,9 +271,23 @@ export function PricingView() {
                   variant={isFree || plan.popular ? "primary" : "secondary"}
                   className="mt-5 w-full"
                   loading={busyPlan === plan.id}
+                  disabled={
+                    busyPlan !== null ||
+                    (user !== null && user.plan_key === plan.id) ||
+                    (isFree && user !== null && user.plan !== "free") ||
+                    (!isFree && payload.payments_enabled === false)
+                  }
                   onClick={() => choosePlan(plan)}
                 >
-                  {isFree ? "Activate free plan" : `Choose ${plan.name}`}
+                  {user && user.plan_key === plan.id
+                    ? "Your current plan"
+                    : isFree && user && user.plan !== "free"
+                      ? "Included — you return here after your paid month"
+                      : isFree
+                        ? "Activate free plan"
+                      : payload.payments_enabled === false
+                        ? "Checkout opening soon"
+                        : `Choose ${plan.name}`}
                 </Button>
               </Card>
             );
@@ -238,6 +306,7 @@ export function PricingView() {
           </div>
           <Button
             variant="secondary"
+            disabled={payload.payments_enabled === false || busyPlan !== null}
             loading={busyPlan === payload.credits.id}
             onClick={() =>
               choosePlan({
@@ -252,7 +321,9 @@ export function PricingView() {
               })
             }
           >
-            Buy for ₹{payload.credits.amount.toLocaleString("en-IN")}
+            {payload.payments_enabled === false
+              ? "Checkout opening soon"
+              : `Buy for ₹${payload.credits.amount.toLocaleString("en-IN")}`}
           </Button>
         </Card>
       )}
@@ -273,9 +344,9 @@ export function PricingView() {
             </details>
           ))}
         </div>
-        <a href="/#faq-heading" className={cn(buttonClasses({ variant: "ghost", size: "sm" }), "mt-4")}>
+        <Link href="/#faq-heading" className={cn(buttonClasses({ variant: "ghost", size: "sm" }), "mt-4")}>
           More questions answered on the home page
-        </a>
+        </Link>
       </section>
     </div>
   );

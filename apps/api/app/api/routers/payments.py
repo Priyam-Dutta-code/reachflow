@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import logging
 import time
+import uuid
 from datetime import datetime, timedelta
 
 import requests
@@ -122,12 +123,17 @@ def create_order(
     enforce_rate_limit(request, "payment_create", limit=8, window_seconds=300, identifier=current_user.id)
 
     purchase_type, purchase = _resolve_purchase(body.plan, current_user.vertical)
+    if purchase_type == "topup" and purchase.get("vertical") != normalize_vertical(current_user.vertical):
+        # Top-ups are priced per workflow; buying another vertical's cheaper
+        # pack would be credit arbitrage. Plans may switch vertical (the UI
+        # confirms), top-ups may not.
+        raise HTTPException(400, "That credit pack belongs to a different workflow.")
     if purchase.get("amount", 0) <= 0:
         raise HTTPException(400, "Free starter plans do not require checkout.")
     _require_configured()
 
     settings = get_settings()
-    order_id = f"RF_{current_user.id[:8]}_{int(datetime.utcnow().timestamp())}"
+    order_id = f"RF_{current_user.id[:8]}_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}"
     phone = (
         (current_user.sender_phone or "9999999999")
         .replace(" ", "")
@@ -163,7 +169,8 @@ def create_order(
             "customer_phone": phone,
         },
         "order_meta": {
-            "return_url": f"{settings.app_url}/pricing?payment=success&order_id={order_id}&plan={body.plan}",
+            "return_url": f"{settings.app_url.rstrip('/')}/pricing?payment=success&order_id={order_id}&plan={body.plan}",
+            "notify_url": f"{settings.app_url.rstrip('/')}/api/proxy/api/payments/webhook",
         },
     }
 
@@ -216,9 +223,12 @@ def verify_payment(
         raise HTTPException(404, "Order not found")
 
     settings = get_settings()
-    resp = requests.get(
-        f"{settings.cashfree_base_url}/orders/{body.order_id}", headers=_cf_headers(), timeout=10
-    )
+    try:
+        resp = requests.get(
+            f"{settings.cashfree_base_url}/orders/{body.order_id}", headers=_cf_headers(), timeout=10
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Could not reach the payment provider. Try again shortly.") from exc
     if resp.status_code != 200:
         raise HTTPException(502, "Could not verify the order with the payment provider.")
 
@@ -226,6 +236,13 @@ def verify_payment(
     status = order.get("order_status", "")
     if status != "PAID":
         raise HTTPException(402, f"Payment not completed. Status: {status}")
+    # The paid order must match the amount/currency we recorded for it.
+    paid_amount = order.get("order_amount")
+    if paid_amount is not None and abs(float(paid_amount) - float(payment.amount or 0)) > 0.01:
+        logger.warning("cashfree amount mismatch for %s", body.order_id, extra={"event": "payment_error"})
+        raise HTTPException(402, "Payment amount does not match this order.")
+    if order.get("order_currency") and order["order_currency"] != (payment.currency or "INR"):
+        raise HTTPException(402, "Payment currency does not match this order.")
 
     purchase_type, purchase = _resolve_purchase(body.plan, current_user.vertical)
     _upgrade_user(current_user, body.plan, purchase_type, purchase, body.order_id, db)
@@ -252,10 +269,19 @@ async def cashfree_webhook(request: Request, db: Session = Depends(get_db)):
         return {"received": True}
 
     pending = _pending_payment(order_id, db)
-    if pending:
+    if pending and pending.status != "completed":
+        # Cross-check the amount Cashfree reports against our recorded order.
+        reported = order.get("order_amount") or payment.get("payment_amount")
+        if reported is not None and abs(float(reported) - float(pending.amount or 0)) > 0.01:
+            logger.warning("webhook amount mismatch for %s", order_id, extra={"event": "payment_error"})
+            return {"received": True}
         user = db.query(User).filter(User.id == pending.user_id).first()
         if user:
-            purchase_type, purchase = _resolve_purchase(pending.plan, user.vertical)
+            try:
+                purchase_type, purchase = _resolve_purchase(pending.plan, user.vertical)
+            except HTTPException:
+                logger.warning("webhook for unknown plan %s", pending.plan, extra={"event": "payment_error"})
+                return {"received": True}
             _upgrade_user(user, pending.plan, purchase_type, purchase, order_id, db)
 
     return {"received": True}
@@ -263,8 +289,18 @@ async def cashfree_webhook(request: Request, db: Session = Depends(get_db)):
 
 def _upgrade_user(user: User, purchase_key: str, purchase_type: str, purchase: dict, order_id: str, db: Session):
     existing = db.query(Payment).filter(Payment.provider_id == order_id).first()
-    if existing and existing.status == "completed":
-        return
+    if existing:
+        # Atomically claim fulfilment: webhook and /verify race in the normal
+        # Cashfree flow, and only the claim winner may grant entitlements.
+        claimed = (
+            db.query(Payment)
+            .filter(Payment.provider_id == order_id, Payment.status != "completed")
+            .update({"status": "completed"}, synchronize_session=False)
+        )
+        if not claimed:
+            db.rollback()
+            return
+        db.expire(existing)
 
     if purchase_type == "topup":
         user.credits = (user.credits or 0) + purchase.get("credits", 0)
@@ -272,14 +308,21 @@ def _upgrade_user(user: User, purchase_key: str, purchase_type: str, purchase: d
         user.vertical = purchase["vertical"]
         user.plan = purchase["plan_type"]
         user.plan_key = purchase_key
-        user.credits = purchase.get("credits", 0)
+        # Never wipe credits the user already bought as top-ups.
+        user.credits = max(user.credits or 0, purchase.get("credits", 0))
         user.leads_quota = purchase.get("leads_quota", 100)
-        user.subscription_end = (
-            datetime.utcnow() + timedelta(days=32) if purchase["plan_type"].value != "free" else None
-        )
+        # A fresh paid window: lead usage resets, renewals stack.
+        user.leads_used = 0
+        user.billing_period_start = datetime.utcnow()
+        if purchase["plan_type"].value != "free":
+            base = user.subscription_end if (
+                user.subscription_end and user.subscription_end > datetime.utcnow()
+            ) else datetime.utcnow()
+            user.subscription_end = base + timedelta(days=32)
+        else:
+            user.subscription_end = None
 
     if existing:
-        existing.status = "completed"
         existing.amount = purchase.get("amount", existing.amount)
         existing.plan = purchase_key
         existing.credits_added = purchase.get("credits", 0) if purchase_type == "topup" else 0
@@ -334,7 +377,9 @@ def get_plans(vertical: str | None = Query(default=None)):
     selected_vertical = normalize_vertical(vertical)
     plans = get_vertical_plans(selected_vertical)
     topup = get_vertical_topup(selected_vertical)
+    settings = get_settings()
     return {
+        "payments_enabled": bool(settings.cashfree_app_id and settings.cashfree_secret_key),
         "vertical": selected_vertical,
         "vertical_config": get_vertical_config(selected_vertical),
         "plans": plans,

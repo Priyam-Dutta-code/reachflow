@@ -7,6 +7,7 @@ import { BarChart3, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { LoadError } from "@/components/LoadError";
 import { Bars } from "@/components/charts/Bars";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -66,13 +67,16 @@ export default function AnalyticsPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["days"]>(14);
   const [exporting, setExporting] = useState<"leads" | "log" | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!user) return;
+    setLoadError(false);
     apiFetch<Overview>("/api/analytics/overview")
       .then(setData)
-      .catch((error: Error) => toast(error.message, "error"));
-  }, [user, toast]);
+      .catch(() => setLoadError(true));
+  }, [user, reloadTick]);
 
   async function exportLeads() {
     setExporting("leads");
@@ -82,7 +86,12 @@ export default function AnalyticsPage() {
         "reachflow-leads.csv",
         toCsv(rows, ["id", "name", "email", "company", "title", "location", "industry", "source", "status", "campaign_id", "created_at"])
       );
-      toast(`Exported ${rows.length} leads.`, "success");
+      toast(
+        rows.length >= 1000
+          ? `Exported the first ${rows.length} leads (export cap). Filter by status or campaign for the rest.`
+          : `Exported ${rows.length} leads.`,
+        rows.length >= 1000 ? "info" : "success"
+      );
     } catch (error) {
       toast(error instanceof Error ? error.message : "Export failed.", "error");
     } finally {
@@ -98,7 +107,12 @@ export default function AnalyticsPage() {
         "reachflow-email-log.csv",
         toCsv(rows, ["id", "to_email", "subject", "status", "is_followup", "campaign_id", "lead_id", "sent_at"])
       );
-      toast(`Exported ${rows.length} log entries.`, "success");
+      toast(
+        rows.length >= 1000
+          ? `Exported the first ${rows.length} log entries (export cap).`
+          : `Exported ${rows.length} log entries.`,
+        rows.length >= 1000 ? "info" : "success"
+      );
     } catch (error) {
       toast(error instanceof Error ? error.message : "Export failed.", "error");
     } finally {
@@ -109,9 +123,13 @@ export default function AnalyticsPage() {
   if (loading || !user || !data) {
     return (
       <AppShell>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <SkeletonCard /> <SkeletonCard /> <SkeletonCard /> <SkeletonCard />
-        </div>
+        {loadError && !loading && user ? (
+          <LoadError onRetry={() => setReloadTick((t) => t + 1)} />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <SkeletonCard /> <SkeletonCard /> <SkeletonCard /> <SkeletonCard />
+          </div>
+        )}
       </AppShell>
     );
   }
@@ -126,7 +144,7 @@ export default function AnalyticsPage() {
         <PageHeader
           eyebrow="Analytics"
           title="Read what's working"
-          description="Lead coverage, send performance, and reply movement — the same numbers your dashboard shows."
+          description="Lead coverage, send performance, and reply movement — all-time totals, with the send trend below ranged by day."
           actions={
             <>
               <Button variant="secondary" size="sm" loading={exporting === "leads"} onClick={() => void exportLeads()}>

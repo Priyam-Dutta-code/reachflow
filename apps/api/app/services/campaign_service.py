@@ -50,11 +50,31 @@ def sent_today(db: Session, campaign_id: int) -> int:
     )
 
 
+def user_sent_today(db: Session, user_id: str) -> int:
+    start_of_day = datetime.combine(datetime.utcnow().date(), dt_time.min)
+    return (
+        db.query(func.count(EmailLog.id))
+        .filter(
+            EmailLog.user_id == user_id,
+            EmailLog.status == "sent",
+            EmailLog.sent_at >= start_of_day,
+        )
+        .scalar()
+        or 0
+    )
+
+
 def daily_send_budget(db: Session, user, campaign: Campaign) -> int:
-    """How many more emails this campaign may send today (plan cap enforced)."""
+    """How many more emails this campaign may send today.
+
+    Both the campaign pace AND the plan's user-level daily cap apply —
+    otherwise N campaigns each get the full cap.
+    """
     entitlements = entitlements_for_user(user)
-    cap = min(campaign.emails_per_day or 0, entitlements.get("daily_send_cap", 25))
-    return max(cap - sent_today(db, campaign.id), 0)
+    plan_cap = entitlements.get("daily_send_cap", 25)
+    campaign_budget = min(campaign.emails_per_day or 0, plan_cap) - sent_today(db, campaign.id)
+    user_budget = plan_cap - user_sent_today(db, user.id)
+    return max(min(campaign_budget, user_budget), 0)
 
 
 def due_campaigns(db: Session, now: datetime | None = None) -> list[Campaign]:

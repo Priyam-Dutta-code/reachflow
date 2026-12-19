@@ -50,7 +50,8 @@ function SignupForm() {
     try {
       await register({ name: name.trim(), email: email.trim(), password, vertical });
       track("signup", { vertical });
-      router.replace("/onboarding");
+      const plan = searchParams.get("plan");
+      router.replace(plan ? `/onboarding?plan=${encodeURIComponent(plan)}` : "/onboarding");
     } catch (registerError) {
       const message = registerError instanceof Error ? registerError.message : "Signup failed.";
       if (/email/i.test(message) && /exist/i.test(message)) {
@@ -126,6 +127,12 @@ function SignupForm() {
           <Button type="submit" loading={busy} className="w-full">
             Start free
           </Button>
+          <p className="text-center text-xs leading-5 text-muted">
+            By creating an account you agree to our{" "}
+            <Link href="/terms" className="font-medium text-accent hover:underline">Terms</Link>,{" "}
+            <Link href="/privacy" className="font-medium text-accent hover:underline">Privacy Policy</Link>, and{" "}
+            <Link href="/acceptable-use" className="font-medium text-accent hover:underline">Acceptable Use Policy</Link>.
+          </p>
         </form>
 
         <p className="mt-5 text-sm text-muted">

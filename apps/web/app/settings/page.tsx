@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { GmailConnect, GMAIL_CALLBACK_MESSAGES } from "@/components/GmailConnect";
 import { PasswordInput } from "@/components/PasswordInput";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { Badge } from "@/components/ui/Badge";
@@ -36,6 +37,13 @@ type PaymentRow = {
 
 type IntegrationResult = {
   gmail: { connected: boolean; ok: boolean; error: string | null };
+  gmail_oauth?: {
+    configured: boolean;
+    connected: boolean;
+    email: string | null;
+    ok: boolean;
+    error: string | null;
+  };
   groq: { connected: boolean; ok: boolean; error: string | null };
 };
 
@@ -66,12 +74,34 @@ export default function SettingsPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<IntegrationResult | null>(null);
   const [payments, setPayments] = useState<PaymentRow[] | null>(null);
+  const [paymentsError, setPaymentsError] = useState(false);
+  const [disconnecting, setDisconnecting] = useState<string | null>(null);
+  const [resendingVerify, setResendingVerify] = useState(false);
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [changingPassword, setChangingPassword] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [seeded, setSeeded] = useState(false);
+
+  // Gmail OAuth callback landing (?gmail=connected|error&reason=…)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("gmail");
+    if (!outcome) return;
+    if (outcome === "connected") {
+      toast("Gmail connected — campaigns will send from your inbox.", "success");
+      void reload();
+    } else {
+      const reason = params.get("reason") || "";
+      toast(GMAIL_CALLBACK_MESSAGES[reason] || "Gmail connection didn't complete. Please try again.", "error");
+    }
+    params.delete("gmail");
+    params.delete("reason");
+    const query = params.toString();
+    window.history.replaceState({}, "", `/settings${query ? `?${query}` : ""}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!user || seeded) return;
@@ -85,7 +115,7 @@ export default function SettingsPage() {
       sender_role: user.sender_role || "",
       sender_profile: user.sender_profile || "",
     });
-    apiFetch<PaymentRow[]>("/api/payments/history").then(setPayments).catch(() => setPayments([]));
+    apiFetch<PaymentRow[]>("/api/payments/history").then(setPayments).catch(() => setPaymentsError(true));
   }, [user, seeded]);
 
   if (loading || !user) {
@@ -103,9 +133,18 @@ export default function SettingsPage() {
   async function saveProfile() {
     setSavingProfile(true);
     try {
+      if (profile.name.trim().length < 2 || profile.sender_name.trim().length < 2) {
+        toast("Name and sender name need at least 2 characters.", "error");
+        return;
+      }
+      if (profile.sender_email.trim() && !/^\S+@\S+\.\S+$/.test(profile.sender_email.trim())) {
+        toast("Sender email doesn't look valid.", "error");
+        return;
+      }
+      // Send every field (trimmed) so clearing phone/LinkedIn/blurb sticks.
       const payload: Record<string, string> = {};
       for (const [key, value] of Object.entries(profile)) {
-        if (value.trim()) payload[key] = value.trim();
+        payload[key] = value.trim();
       }
       await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify(payload) });
       await reload();
@@ -147,6 +186,35 @@ export default function SettingsPage() {
       toast(error instanceof Error ? error.message : "Test failed.", "error");
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function disconnect(field: "gmail_password" | "groq_api_key", label: string) {
+    setDisconnecting(field);
+    try {
+      await apiFetch("/api/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ [field]: "" }),
+      });
+      setTestResult(null);
+      await reload();
+      toast(`${label} disconnected and removed from your account.`, "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Disconnect failed.", "error");
+    } finally {
+      setDisconnecting(null);
+    }
+  }
+
+  async function resendVerification() {
+    setResendingVerify(true);
+    try {
+      await apiFetch("/api/auth/resend-verification", { method: "POST" });
+      toast("Verification email sent. Check your inbox.", "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not resend.", "error");
+    } finally {
+      setResendingVerify(false);
     }
   }
 
@@ -201,6 +269,18 @@ export default function SettingsPage() {
           description="Identity, workflow, integrations, plan, and security in one place. Secrets are encrypted and never shown back."
         />
 
+        {!user.email_verified && (
+          <div className="flex flex-col gap-3 rounded-card border border-warning/25 bg-warning-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="status">
+            <p className="text-sm leading-6 text-warning">
+              Your email ({user.email}) isn&apos;t verified yet — campaign sending stays locked
+              until you confirm it.
+            </p>
+            <Button variant="secondary" size="sm" loading={resendingVerify} onClick={() => void resendVerification()}>
+              Resend verification email
+            </Button>
+          </div>
+        )}
+
         {/* profile & sender identity */}
         <Section title="Profile & sender identity" description="Powers every draft — emails are written as this person.">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -250,27 +330,74 @@ export default function SettingsPage() {
         </Section>
 
         {/* integrations */}
-        <Section title="Integrations" description="Stored encrypted with your account key. Never displayed back — not even to you.">
-          <div className="space-y-2.5">
-            <IntegrationStatus label="Gmail app password" connected={user.has_gmail_password} result={testResult?.gmail} />
+        <Section
+          title="Integrations"
+          description="Connect Gmail is the recommended way to send. Tokens and keys are stored encrypted and never displayed back — not even to you."
+        >
+          <GmailConnect user={user} returnTo="settings" onChanged={reload} />
+          {testResult?.gmail_oauth?.connected && (
+            <p className="mt-2 text-[13px] text-muted" role="status">
+              Gmail connection test:{" "}
+              {testResult.gmail_oauth.ok ? (
+                <span className="font-medium text-success">working</span>
+              ) : (
+                <span className="font-medium text-danger">
+                  {testResult.gmail_oauth.error === "gmail_reconnect_required"
+                    ? "access expired — please reconnect Gmail"
+                    : testResult.gmail_oauth.error || "failed"}
+                </span>
+              )}
+            </p>
+          )}
+
+          <div className="mt-5 space-y-2.5">
             <IntegrationStatus label="Groq API key" connected={user.has_groq_api_key} result={testResult?.groq} />
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="New Gmail app password" htmlFor="s_gmail" hint="Google Account → Security → App passwords">
-              <PasswordInput id="s_gmail" autoComplete="off" value={secrets.gmail_password}
-                             onChange={(e) => setSecrets({ ...secrets, gmail_password: e.target.value })} />
-            </Field>
             <Field label="New Groq API key" htmlFor="s_groq" hint="console.groq.com — free tier">
               <PasswordInput id="s_groq" autoComplete="off" value={secrets.groq_api_key}
                              onChange={(e) => setSecrets({ ...secrets, groq_api_key: e.target.value })} />
             </Field>
           </div>
+
+          <details className="mt-5 rounded-card border border-line bg-bg p-4">
+            <summary className="cursor-pointer text-sm font-medium text-ink">
+              Advanced: Gmail app-password fallback
+            </summary>
+            <p className="mt-2 text-[13px] leading-5 text-muted">
+              Only needed if Connect Gmail is unavailable, or to enable reply detection
+              (which reads your inbox — Connect Gmail deliberately can&apos;t). Most people
+              should use Connect Gmail above instead of pasting a password here.
+            </p>
+            <div className="mt-3 space-y-2.5">
+              <IntegrationStatus label="Gmail app password" connected={user.has_gmail_password} result={testResult?.gmail} />
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="New Gmail app password" htmlFor="s_gmail" hint="Google Account → Security → App passwords">
+                <PasswordInput id="s_gmail" autoComplete="off" value={secrets.gmail_password}
+                               onChange={(e) => setSecrets({ ...secrets, gmail_password: e.target.value })} />
+              </Field>
+            </div>
+            {user.has_gmail_password && (
+              <Button className="mt-3" variant="ghost" size="sm" loading={disconnecting === "gmail_password"}
+                      onClick={() => void disconnect("gmail_password", "Gmail app password")}>
+                Remove app password
+              </Button>
+            )}
+          </details>
+
           <div className="mt-4 flex flex-wrap gap-2">
             <Button loading={savingSecrets} onClick={() => void saveSecrets()}>Save credentials</Button>
             <Button variant="secondary" loading={testing} onClick={() => void testIntegrations()}
-                    disabled={!user.has_gmail_password && !user.has_groq_api_key}>
+                    disabled={!user.has_gmail_oauth && !user.has_gmail_password && !user.has_groq_api_key}>
               Test connections
             </Button>
+            {user.has_groq_api_key && (
+              <Button variant="ghost" loading={disconnecting === "groq_api_key"}
+                      onClick={() => void disconnect("groq_api_key", "Groq")}>
+                Disconnect Groq
+              </Button>
+            )}
           </div>
         </Section>
 
@@ -281,6 +408,12 @@ export default function SettingsPage() {
               <p className="text-sm text-ink">
                 <span className="font-semibold">{user.plan_name}</span>
                 <span className="text-muted"> · {user.credits} email credits</span>
+                {user.subscription_end && (
+                  <span className="block text-muted">
+                    Paid month ends {user.subscription_end.slice(0, 10)} — no auto-renewal; you
+                    return to Free with data and credits intact.
+                  </span>
+                )}
               </p>
               <ProgressMeter className="mt-3" label="Monthly lead quota" value={user.leads_used} max={user.leads_quota} />
             </div>
@@ -290,7 +423,12 @@ export default function SettingsPage() {
           </div>
           <div className="mt-5">
             <h3 className="text-sm font-medium text-ink">Payment history</h3>
-            {payments === null ? (
+            {paymentsError ? (
+              <p className="mt-2 text-sm text-danger">
+                Couldn&apos;t load payment history. Refresh to try again — your plan above is
+                unaffected.
+              </p>
+            ) : payments === null ? (
               <p className="mt-2 text-sm text-muted">Loading…</p>
             ) : payments.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No payments yet — you&apos;re on the free plan.</p>
@@ -407,6 +545,7 @@ export default function SettingsPage() {
                     body: JSON.stringify({ password: deletePassword }),
                   });
                   clearAccessToken();
+                  await logout().catch(() => {});
                   router.replace("/");
                 } catch (error) {
                   toast(error instanceof Error ? error.message : "Deletion failed.", "error");

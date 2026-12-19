@@ -19,9 +19,6 @@ export function LegalLayout({
         <div className="max-w-[68ch]">
           <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-3 text-sm text-muted">Last updated {updated}</p>
-          <div className="mt-6 rounded-card border border-warning/25 bg-warning-bg px-4 py-3 text-sm leading-6 text-warning">
-            Plain-language template, not legal advice. Have it reviewed before relying on it.
-          </div>
           <div className="mt-10 space-y-8">{children}</div>
         </div>
       </main>

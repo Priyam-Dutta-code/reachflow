@@ -71,8 +71,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await authClient.apiFetch<ApiUser>("/api/auth/me");
       setUser(me);
-    } catch {
-      setUser(null);
+    } catch (error) {
+      // Only an auth rejection ends the session; a network blip keeps the
+      // current user on screen.
+      if (error instanceof authClient.ApiError && error.status === 401) {
+        setUser(null);
+      }
     }
   }, []);
 

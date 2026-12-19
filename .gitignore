@@ -31,3 +31,5 @@ backups/
 apps/api/dev_*.db
 apps/api/dev_*.log
 reachflow-*.csv
+
+*.tsbuildinfo

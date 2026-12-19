@@ -20,7 +20,9 @@ def overview(
 
     total_leads = db.query(Lead).filter(Lead.user_id == uid).count()
     with_email = db.query(Lead).filter(Lead.user_id == uid, Lead.email != None, Lead.email != "").count()  # noqa: E711
-    sent = db.query(Lead).filter(Lead.user_id == uid, Lead.status == LeadStatus.sent).count()
+    # A replied lead's status moves sent -> replied, so "sent" must count
+    # every lead that was ever emailed or reply_rate can exceed 100%.
+    sent = db.query(Lead).filter(Lead.user_id == uid, Lead.sent_date != None).count()  # noqa: E711
     replied = db.query(Lead).filter(Lead.user_id == uid, Lead.replied == True).count()  # noqa: E712
     bounced = db.query(Lead).filter(Lead.user_id == uid, Lead.status == LeadStatus.bounced).count()
     follow_ups = db.query(Lead).filter(Lead.user_id == uid, Lead.follow_up_sent == True).count()  # noqa: E712
@@ -50,12 +52,12 @@ def overview(
     )
     daily = (
         db.query(func.date(EmailLog.sent_at), func.count(EmailLog.id))
-        .filter(EmailLog.user_id == uid)
+        .filter(EmailLog.user_id == uid, EmailLog.status == "sent")
         .group_by(func.date(EmailLog.sent_at))
-        .order_by(func.date(EmailLog.sent_at))
+        .order_by(func.date(EmailLog.sent_at).desc())
         .limit(30)
         .all()
-    )
+    )[::-1]  # latest 30 days, presented chronologically
 
     plan = plan_for_user(current_user)
     entitlements = entitlements_for_user(current_user)

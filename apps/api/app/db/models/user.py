@@ -35,6 +35,7 @@ class User(Base):
     emails_sent      = Column(Integer, default=0)
     subscription_id  = Column(String)
     subscription_end = Column(DateTime)
+    billing_period_start = Column(DateTime)  # quota/credit allowance window start
     cashfree_customer = Column(String)
     sender_name      = Column(String)
     sender_email     = Column(String)
@@ -42,7 +43,14 @@ class User(Base):
     sender_linkedin  = Column(String)
     sender_profile   = Column(Text)
     sender_role      = Column(String)
-    gmail_password   = Column(String)   # encrypted at rest (enc: prefix)
+    gmail_password   = Column(String)   # encrypted at rest (enc: prefix); legacy fallback
+    # Gmail OAuth (send-only gmail.send). Tokens encrypted at rest (enc: prefix).
+    gmail_oauth_email = Column(String)
+    gmail_oauth_refresh_token = Column(Text)
+    gmail_oauth_access_token = Column(Text)
+    gmail_oauth_access_token_expires_at = Column(DateTime)
+    gmail_oauth_scopes = Column(Text)
+    gmail_oauth_connected_at = Column(DateTime)
     groq_api_key     = Column(String)   # encrypted at rest (enc: prefix)
     created_at       = Column(DateTime, default=datetime.utcnow)
 

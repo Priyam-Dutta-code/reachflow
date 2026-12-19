@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalLayout title="Terms of Service" updated="June 2026">
+    <LegalLayout title="Terms of Service" updated="December 2026">
       <LegalSection heading="Using ReachFlow">
         <p>
           By creating an account you agree to use ReachFlow lawfully and in line with these
@@ -34,9 +34,13 @@ export default function TermsPage() {
       </LegalSection>
       <LegalSection heading="Plans and billing">
         <p>
-          Paid plans and credit top-ups are billed through our payment provider. Free plans
-          remain available with reduced quotas. Plan entitlements are described on the pricing
-          page. Fees already paid are non-refundable except where required by law.
+          Paid plans are one-time monthly passes billed through our payment provider
+          (Cashfree). They do not auto-renew and there is no recurring debit to cancel: when a
+          paid month ends, your account returns to the Free plan and your data and remaining
+          credits stay intact. Credit top-ups add send credits without changing your plan. Plan
+          entitlements are described on the pricing page. Fees already paid are non-refundable
+          except where required by law; if a payment succeeds but your plan does not update,
+          contact us and we will fix or refund it.
         </p>
       </LegalSection>
       <LegalSection heading="Suspension">

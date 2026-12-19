@@ -1,5 +1,11 @@
 # Cutover — V1 → V2, fresh start (Phase 12)
 
+> **Status update (2026-12-20):** this document is historical. The current
+> state — what was unfinished, what the completion pass fixed, verification
+> evidence, and the remaining operator-only steps — is in
+> [`COMPLETION_REPORT.md`](../COMPLETION_REPORT.md). Where this file
+> disagrees with that report, the report wins.
+
 How V2 becomes the only public ReachFlow. Reflects **D-001** (stay on
 Vercel + Render + Supabase) and **D-003** (fresh start — no V1 data import).
 Setup mechanics live in [`SETUP_RENDER_VERCEL.md`](SETUP_RENDER_VERCEL.md);

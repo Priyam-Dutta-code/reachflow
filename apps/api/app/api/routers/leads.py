@@ -13,11 +13,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.rate_limit import enforce_rate_limit
 from app.core.settings import get_settings
-from app.db.models import Campaign, Job, JobStatus, Lead, LeadSource, LeadStatus, User
+from app.db.models import Campaign, EmailLog, Job, JobStatus, Lead, LeadSource, LeadStatus, Unsubscribe, User
 from app.db.session import get_db
 from app.services.campaign_service import sync_campaign_stats
 from app.services.jobs import create_lead_gen_job, process_lead_gen_job
-from app.services.quota import QUOTA_EXHAUSTED, remaining_quota, reserve_quota
+from app.services.quota import QUOTA_EXHAUSTED, refund_quota, remaining_quota, reserve_quota
 from app.services.verticals import get_vertical_config
 
 router = APIRouter()
@@ -180,6 +180,143 @@ def generation_status(
     return response
 
 
+class ManualLead(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(default="", max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    company: str = Field(default="", max_length=160)
+    title: str = Field(default="", max_length=120)
+    phone: str = Field(default="", max_length=40)
+    website: str = Field(default="", max_length=255)
+    linkedin_url: str = Field(default="", max_length=255)
+    industry: str = Field(default="", max_length=120)
+    location: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=1000)
+    campaign_id: int | None = None
+
+
+class LeadImportRequest(BaseModel):
+    leads: list[ManualLead] = Field(min_length=1, max_length=500)
+    campaign_id: int | None = None
+
+
+def _valid_email(value: str) -> bool:
+    local, sep, domain = value.partition("@")
+    return bool(sep and local and "." in domain and " " not in value)
+
+
+def _import_leads(db: Session, user: User, items: list[ManualLead], campaign_id: int | None) -> dict:
+    """Manual/CSV import. Counts against the same monthly lead quota as
+    generation (reserved atomically, unused refunded), dedupes by email,
+    and lands suppressed addresses as unsubscribed so they can never send."""
+    if campaign_id:
+        campaign = db.query(Campaign).filter(
+            Campaign.id == campaign_id, Campaign.user_id == user.id
+        ).first()
+        if not campaign:
+            raise HTTPException(404, "Campaign not found")
+
+    cleaned: list[ManualLead] = []
+    seen: set[str] = set()
+    invalid = duplicates = 0
+    for item in items:
+        email = item.email.strip().lower()
+        if not _valid_email(email):
+            invalid += 1
+            continue
+        if email in seen:
+            duplicates += 1
+            continue
+        seen.add(email)
+        cleaned.append(item.model_copy(update={"email": email}))
+
+    existing = {
+        row[0].lower()
+        for row in db.query(Lead.email).filter(Lead.user_id == user.id, Lead.email != None).all()  # noqa: E711
+        if row[0]
+    }
+    fresh = [item for item in cleaned if item.email not in existing]
+    duplicates += len(cleaned) - len(fresh)
+
+    if not fresh:
+        return {"added": 0, "duplicates_skipped": duplicates, "invalid_skipped": invalid}
+
+    reserved = reserve_quota(db, user.id, len(fresh))
+    if reserved <= 0:
+        raise HTTPException(402, QUOTA_EXHAUSTED)
+    to_add = fresh[:reserved]
+    refund_quota(db, user.id, reserved - len(to_add))
+
+    suppressed = {
+        row[0].lower()
+        for row in db.query(Unsubscribe.email).filter(Unsubscribe.user_id == user.id).all()
+        if row[0]
+    }
+    for item in to_add:
+        db.add(
+            Lead(
+                user_id=user.id,
+                name=item.name,
+                email=item.email,
+                company=item.company,
+                title=item.title,
+                phone=item.phone,
+                website=item.website,
+                linkedin_url=item.linkedin_url,
+                industry=item.industry,
+                location=item.location,
+                notes=item.notes,
+                source=LeadSource.manual,
+                status=(
+                    LeadStatus.unsubscribed if item.email in suppressed else LeadStatus.pending
+                ),
+                campaign_id=campaign_id or item.campaign_id,
+            )
+        )
+    db.commit()
+    sync_campaign_stats(db, campaign_id)
+    db.commit()
+    return {
+        "added": len(to_add),
+        "duplicates_skipped": duplicates,
+        "invalid_skipped": invalid,
+        "quota_limited": len(fresh) - len(to_add),
+    }
+
+
+@router.post("/import")
+def import_leads(
+    body: LeadImportRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit(request, "lead_import", limit=10, window_seconds=300, identifier=current_user.id)
+    return _import_leads(db, current_user, body.leads, body.campaign_id)
+
+
+@router.post("", status_code=201)
+def create_lead(
+    body: ManualLead,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit(request, "lead_create", limit=30, window_seconds=300, identifier=current_user.id)
+    result = _import_leads(db, current_user, [body], body.campaign_id)
+    if result["added"] == 0:
+        reason = "already in your workspace" if result["duplicates_skipped"] else "not a valid email address"
+        raise HTTPException(409, f"That lead is {reason}.")
+    lead = (
+        db.query(Lead)
+        .filter(Lead.user_id == current_user.id, Lead.email == body.email.strip().lower())
+        .order_by(Lead.id.desc())
+        .first()
+    )
+    return lead_dict(lead)
+
+
 @router.get("/")
 def list_leads(
     page: int = Query(default=1, ge=1),
@@ -235,6 +372,25 @@ def update_lead(
     updates = body.model_dump(exclude_none=True)
     if "campaign_id" in body.model_fields_set:
         updates["campaign_id"] = body.campaign_id
+
+    # Terminal statuses cannot be resurrected — resetting a sent/unsubscribed
+    # lead to pending would re-email them (and bypass credit charging).
+    terminal = {LeadStatus.sent, LeadStatus.replied, LeadStatus.bounced, LeadStatus.unsubscribed}
+    if "status" in updates and lead.status in terminal and updates["status"] != lead.status:
+        raise HTTPException(409, "This lead's status is final and cannot be changed.")
+    if "email" in updates:
+        email = (updates["email"] or "").strip().lower()
+        if email and not _valid_email(email):
+            raise HTTPException(422, "Enter a valid email address.")
+        if email and email != (lead.email or "").lower():
+            duplicate = (
+                db.query(Lead)
+                .filter(Lead.user_id == current_user.id, Lead.email == email, Lead.id != lead.id)
+                .first()
+            )
+            if duplicate:
+                raise HTTPException(409, "Another lead already uses that email.")
+        updates["email"] = email
     previous_campaign_id = lead.campaign_id
 
     if "campaign_id" in updates and updates["campaign_id"]:
@@ -267,6 +423,11 @@ def delete_lead(
         raise HTTPException(404, "Lead not found")
 
     campaign_id = lead.campaign_id
+    # Detach send history first — EmailLog.lead_id FK would otherwise
+    # violate on Postgres for any emailed lead.
+    db.query(EmailLog).filter(EmailLog.lead_id == lead.id).update(
+        {"lead_id": None}, synchronize_session=False
+    )
     db.delete(lead)
     db.commit()
     sync_campaign_stats(db, campaign_id)

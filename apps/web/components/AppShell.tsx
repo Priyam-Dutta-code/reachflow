@@ -31,7 +31,7 @@ const NAV = [
 
 function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2" aria-label="ReachFlow home">
+    <Link href="/dashboard" className="flex items-center gap-2" aria-label="ReachFlow workspace">
       <span className="grid h-8 w-8 place-items-center rounded-control bg-accent font-display text-sm font-bold text-bg">
         R
       </span>
@@ -77,8 +77,8 @@ function PlanChip() {
         <span className="text-xs font-semibold uppercase tracking-wide text-accent-strong">
           {user.plan_name}
         </span>
-        <Link href="/pricing" className="text-xs font-medium text-accent hover:underline">
-          Upgrade
+        <Link href={`/pricing?vertical=${user.vertical}`} className="text-xs font-medium text-accent hover:underline">
+          {user.plan === "free" ? "Upgrade" : "Manage"}
         </Link>
       </div>
       <ProgressMeter
@@ -122,6 +122,16 @@ function AccountRow() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading } = useAuth();
+
+  // Expired/revoked session with a stale cookie: middleware only sees the
+  // cookie's presence, so without this the app pages skeleton forever.
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [loading, user, pathname, router]);
   const [menuOpen, setMenuOpen] = useState(false);
   const drawerRef = useRef<HTMLDialogElement>(null);
 

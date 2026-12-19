@@ -1,10 +1,10 @@
-# Phase 0 sanity CI. Phase 11 replaces this with the full pipeline
-# (web: lint+tsc+build · api: ruff+pytest · main: SSH deploy with approval).
+# CI gate: api ruff+pytest+migrations, web typecheck+build, compose validity.
+# Runs on main, release branches, and every PR.
 name: ci
 
 on:
   push:
-    branches: ["v2/**"]
+    branches: ["main", "v2/**", "complete-reachflow"]
   pull_request:
 
 jobs:
@@ -32,9 +32,6 @@ jobs:
           DATABASE_URL: sqlite:///./ci_migrate.db
         run: python3 -m alembic upgrade head
 
-      - name: Web stub syntax
-        run: node --check apps/web/server.mjs
-
       - name: Shell scripts
         run: |
           bash -n infra/*.sh
@@ -49,9 +46,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - name: Install + typecheck + build
+      - name: Install + lint + typecheck + build
         working-directory: apps/web
         run: |
           npm ci
+          npm run lint
           npm run typecheck
           npm run build

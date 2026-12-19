@@ -14,6 +14,7 @@ from app.api.routers import (
     campaigns,
     emails,
     growth,
+    integrations,
     internal,
     leads,
     payments,
@@ -41,6 +42,8 @@ def create_app() -> FastAPI:
                 raise RuntimeError("Refusing to boot in production: " + "; ".join(problems))
             for problem in problems:
                 logger.warning("boot check: %s (ok outside production)", problem)
+        for warning in settings.config_warnings():
+            logger.warning("config check: %s", warning)
         if not get_secret_manager().enabled:
             logger.warning("secret encryption DISABLED (no APP_ENCRYPTION_KEY)")
         logger.info("ReachFlow API %s up (env=%s)", API_VERSION, settings.app_env)
@@ -104,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(system.router, tags=["System"])
     app.include_router(internal.router, prefix="/internal", tags=["Internal"])
     app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
+    app.include_router(integrations.router, prefix="/api/integrations", tags=["Integrations"])
     app.include_router(leads.router, prefix="/api/leads", tags=["Leads"])
     app.include_router(campaigns.router, prefix="/api/campaigns", tags=["Campaigns"])
     app.include_router(emails.router, prefix="/api/emails", tags=["Emails"])

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { FirstRunChecklist } from "@/components/FirstRunChecklist";
+import { LoadError } from "@/components/LoadError";
 import { Bars } from "@/components/charts/Bars";
 import { StatusPill } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
@@ -17,7 +18,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressMeter } from "@/components/ui/ProgressMeter";
 import { SkeletonCard, SkeletonRow } from "@/components/ui/Skeleton";
 import { Stat } from "@/components/ui/Stat";
-import { useToast } from "@/components/ui/Toast";
 import { apiFetch } from "@/lib/auth-client";
 import { useAuth } from "@/lib/AuthProvider";
 import { getVerticalConfig, type VerticalId } from "@/lib/verticals";
@@ -67,25 +67,27 @@ const QUICK_ACTIONS: Record<VerticalId, { label: string; href: string; icon: typ
 
 export default function DashboardPage() {
   const { user, loading } = useAuth();
-  const { toast } = useToast();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [recentLeads, setRecentLeads] = useState<RecentLead[] | null>(null);
   const [recentSends, setRecentSends] = useState<RecentSend[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([
+    setLoadError(false);
+    // Panels fail independently — one bad endpoint must not blank the page.
+    Promise.allSettled([
       apiFetch<Overview>("/api/analytics/overview"),
       apiFetch<{ leads: RecentLead[] }>("/api/leads/?per_page=5"),
       apiFetch<{ logs: RecentSend[] }>("/api/emails/log?per_page=5"),
-    ])
-      .then(([data, leads, log]) => {
-        setOverview(data);
-        setRecentLeads(leads.leads);
-        setRecentSends(log.logs);
-      })
-      .catch((error: Error) => toast(error.message, "error"));
-  }, [user, toast]);
+    ]).then(([data, leads, log]) => {
+      if (data.status === "fulfilled") setOverview(data.value);
+      else setLoadError(true);
+      setRecentLeads(leads.status === "fulfilled" ? leads.value.leads : []);
+      setRecentSends(log.status === "fulfilled" ? log.value.logs : []);
+    });
+  }, [user, reloadTick]);
 
   if (loading || !user) {
     return (
@@ -118,7 +120,9 @@ export default function DashboardPage() {
         <FirstRunChecklist user={user} />
 
         {/* stats from the real overview payload */}
-        {!overview ? (
+        {!overview && loadError ? (
+          <LoadError onRetry={() => setReloadTick((t) => t + 1)} />
+        ) : !overview ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <SkeletonCard /> <SkeletonCard /> <SkeletonCard /> <SkeletonCard />
           </div>
@@ -232,7 +236,7 @@ export default function DashboardPage() {
                               {send.to_email} {send.is_followup ? "· follow-up" : ""}
                             </p>
                           </div>
-                          <StatusPill status={send.status === "sent" ? "sent" : "bounced"} />
+                          <StatusPill status={send.status} />
                         </li>
                       ))}
                     </ul>

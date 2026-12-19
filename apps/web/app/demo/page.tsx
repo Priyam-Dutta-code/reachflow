@@ -5,7 +5,7 @@
  * customers, and the portfolio. */
 import { ArrowRight, Eye, Inbox, Play, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { MonoEmail } from "@/components/marketing/SignatureElement";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -22,12 +22,18 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { track } from "@/lib/analytics";
 import { DEMO, type DemoLead } from "@/lib/demo-fixtures";
-import { VERTICAL_LIST, getVerticalConfig, type VerticalId } from "@/lib/verticals";
+import { VERTICAL_LIST, getVerticalConfig, normalizeVertical, type VerticalId } from "@/lib/verticals";
 
 export default function DemoPage() {
   const { toast } = useToast();
   const [vertical, setVertical] = useState<VerticalId>("agency");
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLead, setPreviewLead] = useState<DemoLead | null>(null);
+
+  // Deep links like /demo?vertical=recruiter land on that workspace.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("vertical");
+    if (fromUrl) setVertical(normalizeVertical(fromUrl));
+  }, []);
 
   const workspace = DEMO[vertical];
   const config = getVerticalConfig(vertical);
@@ -57,8 +63,8 @@ export default function DemoPage() {
     {
       key: "actions",
       header: "",
-      render: () => (
-        <Button variant="ghost" size="sm" onClick={() => setPreviewOpen(true)}>
+      render: (row) => (
+        <Button variant="ghost" size="sm" onClick={() => setPreviewLead(row)}>
           <Eye className="h-4 w-4" /> Preview
         </Button>
       ),
@@ -74,9 +80,13 @@ export default function DemoPage() {
             <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             You&apos;re exploring sample data — nothing here is real or sent.
           </p>
-          <Link href={`/signup?vertical=${vertical}`} className="text-sm font-semibold text-accent-strong underline">
-            Start free to run it live
-          </Link>
+          <span className="flex items-center gap-4 text-sm">
+            <Link href="/" className="font-medium text-accent-strong hover:underline">Home</Link>
+            <Link href="/pricing" className="font-medium text-accent-strong hover:underline">Pricing</Link>
+            <Link href={`/signup?vertical=${vertical}`} className="font-semibold text-accent-strong underline">
+              Start free to run it live
+            </Link>
+          </span>
         </div>
       </div>
 
@@ -246,7 +256,18 @@ export default function DemoPage() {
         </Card>
       </main>
 
-      <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Draft preview (sample)">
+      <Drawer
+        open={previewLead !== null}
+        onClose={() => setPreviewLead(null)}
+        title={previewLead ? `Draft for ${previewLead.name} (sample)` : "Draft preview (sample)"}
+      >
+        {previewLead && (
+          <p className="mb-4 text-sm leading-6 text-muted">
+            Sample draft in the {config.label.toLowerCase()} voice, addressed to{" "}
+            {previewLead.name} at {previewLead.company}. Live drafts are written per lead from
+            your sender profile.
+          </p>
+        )}
         <MonoEmail
           draft={{
             subject: workspace.draft.subject,
@@ -256,7 +277,7 @@ export default function DemoPage() {
           }}
           sender="You"
         />
-        <Button className="mt-4 w-full" onClick={() => { setPreviewOpen(false); demoToast(); }}>
+        <Button className="mt-4 w-full" onClick={() => { setPreviewLead(null); demoToast(); }}>
           Send this draft
         </Button>
       </Drawer>
