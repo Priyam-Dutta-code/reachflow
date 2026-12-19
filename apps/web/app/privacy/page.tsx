@@ -90,7 +90,7 @@ export default function PrivacyPage() {
       </LegalSection>
       <LegalSection heading="Contact">
         <p>
-          Questions about this policy: <a className="text-accent underline" href="mailto:hello@reachflow.app">hello@reachflow.app</a>.
+          Questions about this policy: use the feedback button inside your ReachFlow workspace — it reaches the person building ReachFlow directly. A public support email will be published here once our domain is live.
         </p>
       </LegalSection>
     </LegalLayout>
