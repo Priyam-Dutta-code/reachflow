@@ -43,10 +43,10 @@ export default async function VerticalLanderPage({ params }: { params: Promise<P
   return (
     <div className="bg-bg text-ink">
       <SiteHeader />
-      <main>
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <section className="hero-backdrop mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
           <p className="eyebrow">For {vertical.audience.toLowerCase()}</p>
-          <h1 className="mt-4 max-w-3xl font-display text-5xl font-semibold leading-[1.04] tracking-[-0.02em] text-ink sm:text-[3.6rem]">
+          <h1 className="mt-4 max-w-3xl font-display text-5xl font-semibold leading-[1.04] tracking-[-0.02em] text-ink sm:text-display-sm">
             {vertical.landingHeadline}
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-muted">{vertical.landingSummary}</p>
@@ -86,7 +86,7 @@ export default async function VerticalLanderPage({ params }: { params: Promise<P
               <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
                 {vertical.leadTitle}
               </h2>
-              <p className="mt-3 text-[15px] leading-7 text-ink-soft">{vertical.leadSummary}</p>
+              <p className="mt-3 text-body leading-7 text-ink-soft">{vertical.leadSummary}</p>
             </div>
             <div className="lg:justify-self-end">
               <Link href={`/signup?vertical=${verticalId}`} className={buttonClasses({ size: "lg" })}>
