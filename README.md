@@ -36,7 +36,9 @@ testimonials, anywhere.
 2. **Draft** — Groq-backed AI writes a personalized email per lead using a
    vertical-specific prompt, with a deterministic template fallback if the LLM
    is unavailable.
-3. **Send** — compliant campaigns through the user's *own* Gmail: working
+3. **Send** — compliant campaigns through the user's *own* Gmail, connected
+   via Google OAuth with send-only (`gmail.send`) permission — no password
+   shared, no inbox access (legacy app-password fallback retained): working
    one-click unsubscribe, suppression of unsubscribed/bounced contacts, a
    sender-identity footer on every email, and daily send caps.
 4. **Track** — analytics: KPIs, a funnel, daily-send trend, source/industry
@@ -157,7 +159,7 @@ in [`docs/AUDIT.md`](docs/AUDIT.md):
 
 - Lighthouse (local prod build): marketing **99** perf / **100** a11y / 100 SEO;
   app pages **94** perf / **100** a11y.
-- **97 API tests** green; `ruff` clean; CI gates pushes to `main` and PRs
+- **112 API tests** green; `ruff` clean; CI gates pushes to `main` and PRs
   (ruff + pytest + migrations · web lint + typecheck + build).
 - Flawless 360 → 1536px; tables become cards on mobile; ≥44px taps; zero console
   errors; loading skeletons + designed empty states everywhere.
@@ -184,6 +186,8 @@ What is **not** done until the operator configures it — see
 [`COMPLETION_REPORT.md`](COMPLETION_REPORT.md) and
 [`docs/LAUNCH.md`](docs/LAUNCH.md) for exact steps: Cashfree KYC/keys, SMTP
 for verification/reset email, production env on Vercel/Render/Supabase,
-Umami, a monitored support inbox, legal review, and the timed Docker
+Umami, a monitored support inbox, legal review, the Google Cloud OAuth
+project for Connect Gmail ([`docs/GMAIL_OAUTH.md`](docs/GMAIL_OAUTH.md) —
+send-only; verification will need an owned domain), and the timed Docker
 portability drill. The original engineering plan lives in
 [`REACHFLOW_V2_MASTER_PLAN.md`](REACHFLOW_V2_MASTER_PLAN.md).
