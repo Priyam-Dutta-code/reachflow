@@ -7,8 +7,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20",
+    title: "Completion pass: billing lifecycle, import, and compliance fixes",
+    items: [
+      "Bring your own leads: manual add and CSV import with dedupe and suppression checks.",
+      "Paid plans are one-time monthly passes with no auto-renewal; quota and credits now reset on a real monthly cycle and expired plans return to Free cleanly.",
+      "Every outbound email now carries a working unsubscribe page plus one-click List-Unsubscribe headers.",
+      "Pricing shows checkout status honestly, and the Docker image now builds the real app instead of a placeholder.",
+    ],
+  },
+  {
     date: "2026-06-12",
-    title: "V2 rebuild underway",
+    title: "V2 rebuild",
     items: [
       "New light design system — one accent, hairline borders, mono email previews.",
       "Self-owned authentication with rotating sessions (Supabase removed).",
