@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { LoadError } from "@/components/LoadError";
 import { StatusPill } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -52,6 +53,7 @@ export default function CampaignsPage() {
   const { toast } = useToast();
 
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [form, setForm] = useState<CampaignForm>(EMPTY_FORM);
@@ -61,15 +63,15 @@ export default function CampaignsPage() {
 
   async function load() {
     try {
+      setLoadError(false);
       setCampaigns(await apiFetch<Campaign[]>("/api/campaigns/"));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not load campaigns.", "error");
+    } catch {
+      setLoadError(true);
     }
   }
 
   useEffect(() => {
     if (user) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   if (loading || !user) {
@@ -201,7 +203,9 @@ export default function CampaignsPage() {
           </Card>
         )}
 
-        {campaigns === null ? (
+        {campaigns === null && loadError ? (
+          <LoadError onRetry={() => void load()} />
+        ) : campaigns === null ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <SkeletonCard /> <SkeletonCard />
           </div>
@@ -255,7 +259,7 @@ export default function CampaignsPage() {
                   </div>
 
                   <div className="mt-3">
-                    <ProgressMeter label="Sent" value={campaign.total_sent} max={Math.max(campaign.total_leads, 1)} />
+                    <ProgressMeter label={`Sent · ${progress}%`} value={campaign.total_sent} max={Math.max(campaign.total_leads, 1)} />
                   </div>
 
                   {campaign.eligible_leads === 0 && campaign.total_leads === 0 && (
@@ -268,15 +272,29 @@ export default function CampaignsPage() {
                     </p>
                   )}
 
+                  {(campaign.eligible_leads === 0 && campaign.total_leads > 0) ||
+                  !user.email_verified ||
+                  user.credits <= 0 ? (
+                    <p className="mt-3 rounded-card border border-line bg-bg px-3 py-2 text-[13px] leading-5 text-muted">
+                      {!user.email_verified
+                        ? "Verify your email to unlock sending — resend the link from Settings."
+                        : user.credits <= 0
+                          ? "No email credits left — top up on the pricing page to keep sending."
+                          : "No eligible leads right now — attached leads are already sent, replied, bounced, or unsubscribed."}
+                    </p>
+                  ) : null}
+
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => setConfirmSend(campaign)}
-                            disabled={campaign.eligible_leads === 0 || gmailMissing || !user.email_verified}>
+                            disabled={campaign.eligible_leads === 0 || gmailMissing || !user.email_verified || user.credits <= 0 || campaign.status === "paused" || campaign.status === "complete"}>
                       <Send className="h-4 w-4" /> Send now
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => void toggleStatus(campaign)}>
-                      {campaign.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                      {campaign.status === "active" ? "Pause" : "Resume"}
-                    </Button>
+                    {campaign.status !== "complete" && (
+                      <Button variant="secondary" size="sm" onClick={() => void toggleStatus(campaign)}>
+                        {campaign.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                        {campaign.status === "active" ? "Pause" : campaign.status === "paused" ? "Resume" : "Activate"}
+                      </Button>
+                    )}
                     <Button variant="ghost" size="sm" onClick={() => openEdit(campaign)}>
                       <Pencil className="h-4 w-4" /> Edit
                     </Button>
