@@ -31,7 +31,7 @@ const ITEMS: { key: string; label: string; detail: string; href: string }[] = [
   {
     key: "gmail_connection",
     label: "Connect Gmail",
-    detail: "An app password lets ReachFlow send through your own inbox.",
+    detail: "One click on Google's consent screen lets ReachFlow send through your own inbox.",
     href: "/onboarding?step=2",
   },
 ];
