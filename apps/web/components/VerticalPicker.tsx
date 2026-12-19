@@ -27,7 +27,7 @@ export function VerticalPicker({
     <div
       role="radiogroup"
       aria-label="Choose your workflow"
-      className={cn("grid gap-2.5", compact ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3")}
+      className={cn("grid grid-cols-2 gap-2 sm:gap-2.5", compact ? "" : "lg:grid-cols-3")}
     >
       {VERTICAL_LIST.map((item) => {
         const selected = item.id === value;
@@ -40,7 +40,7 @@ export function VerticalPicker({
             aria-checked={selected}
             onClick={() => onChange(item.id)}
             className={cn(
-              "rounded-card border p-3.5 text-left transition-colors",
+              "min-h-11 rounded-card border p-3 text-left transition-[color,background-color,border-color,transform] active:scale-[0.99] sm:p-3.5",
               selected
                 ? "border-accent/40 bg-accent-tint"
                 : "border-line bg-surface hover:border-accent/20"
@@ -50,14 +50,14 @@ export function VerticalPicker({
               <span
                 className={cn(
                   "grid h-8 w-8 shrink-0 place-items-center rounded-control",
-                  selected ? "bg-accent text-bg" : "bg-bg text-ink-soft"
+                  selected ? "bg-accent text-bg" : "border border-line bg-surface-2 text-accent-strong"
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="font-medium text-ink">{item.label}</span>
+              <span className="text-sm font-medium leading-tight text-ink sm:text-base">{item.label}</span>
             </div>
-            <p className="mt-2 text-[13px] leading-5 text-muted">{item.audience}</p>
+            <p className="mt-1.5 line-clamp-2 text-xs leading-4 text-muted sm:mt-2 sm:text-body-sm sm:leading-5">{item.audience}</p>
           </button>
         );
       })}
