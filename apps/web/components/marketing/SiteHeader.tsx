@@ -16,13 +16,13 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Site">
           <Link
             href="/demo"
-            className="hidden rounded-control px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink sm:inline-flex"
+            className="hidden rounded-control px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink md:inline-flex"
           >
             Demo
           </Link>
           <Link
             href="/pricing"
-            className="hidden rounded-control px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink sm:inline-flex"
+            className="rounded-control px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
           >
             Pricing
           </Link>
