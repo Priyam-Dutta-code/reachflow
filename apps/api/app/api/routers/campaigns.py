@@ -28,7 +28,7 @@ class CampaignCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = Field(default="", max_length=600)
     emails_per_day: int = Field(default=25, ge=1, le=1000)
-    send_time: str = Field(default="09:00", pattern=r"^\d{2}:\d{2}$")
+    send_time: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     follow_up_days: int = Field(default=5, ge=1, le=30)
 
 
@@ -38,7 +38,7 @@ class CampaignUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     description: str | None = Field(default=None, max_length=600)
     emails_per_day: int | None = Field(default=None, ge=1, le=1000)
-    send_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    send_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     follow_up_days: int | None = Field(default=None, ge=1, le=30)
     status: CampaignStatus | None = None
 
@@ -235,7 +235,11 @@ def delete_campaign(
     if not campaign:
         raise HTTPException(404, "Campaign not found")
 
-    db.delete(campaign)
+    # Detach leads first (FK) — deleting a campaign must not delete leads.
+    db.query(Lead).filter(Lead.campaign_id == campaign.id).update(
+        {"campaign_id": None}, synchronize_session=False
+    )
+    db.delete(campaign)  # email_logs cascade via relationship
     db.commit()
     return {"deleted": True}
 
