@@ -73,13 +73,23 @@ async function proxyRequest(request: NextRequest, path: string[]) {
   // "follow" matters: Next normalizes away trailing slashes, FastAPI 307s
   // them back — the proxy must resolve that hop server-side, or the browser
   // would chase the redirect straight to the internal API host.
-  const upstream = await fetch(targetUrl, {
-    method: request.method,
-    headers,
-    body,
-    cache: "no-store",
-    redirect: "follow",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(targetUrl, {
+      method: request.method,
+      headers,
+      body,
+      cache: "no-store",
+      redirect: "follow",
+    });
+  } catch {
+    // Backend unreachable (deploying / cold start / down): answer with a
+    // friendly JSON error the UI can show, not an unhandled 500 page.
+    return NextResponse.json(
+      { detail: "ReachFlow is briefly unreachable. Please try again in a moment." },
+      { status: 502 }
+    );
+  }
 
   const responseHeaders = new Headers(upstream.headers);
   STRIPPED_RESPONSE_HEADERS.forEach((headerName) => responseHeaders.delete(headerName));
