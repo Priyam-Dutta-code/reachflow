@@ -153,13 +153,13 @@ export function GmailConnect({
       </div>
 
       {!configured && !connected && (
-        <p className="mt-3 rounded-control border border-warning/25 bg-warning-bg px-3 py-2 text-[13px] leading-5 text-warning">
+        <p className="mt-3 rounded-control border border-warning/25 bg-warning-bg px-3 py-2 text-body-sm leading-5 text-warning">
           Connect Gmail isn&apos;t switched on for this workspace yet. You can use the advanced
           app-password fallback below in the meantime.
         </p>
       )}
       {connected && status && !status.reply_detection_available && (
-        <p className="mt-3 flex items-start gap-1.5 text-[13px] leading-5 text-muted">
+        <p className="mt-3 flex items-start gap-1.5 text-body-sm leading-5 text-muted">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           Reply detection stays off with send-only access — it needs inbox reading, which
           ReachFlow doesn&apos;t request. The advanced app-password fallback can enable it.
