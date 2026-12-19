@@ -1,11 +1,11 @@
-# ReachFlow V2 — local development stack (Phase 0 skeleton).
+# ReachFlow — local development stack.
 #
 # Usage:
 #   cp .env.example .env        # fill in values (defaults below work for dev)
 #   docker compose -f compose.dev.yml up --build
 #
-#   web  → http://localhost:3000          (stub until Phase 5)
-#   api  → http://localhost:8000/health   (stub until Phase 2)
+#   web  → http://localhost:3000
+#   api  → http://localhost:8000/health
 #   db   → localhost:5432 (reachflow / see POSTGRES_PASSWORD)
 #
 # Every image used here supports linux/arm64 (the production server is aarch64).
@@ -75,7 +75,7 @@ services:
     build:
       context: ./apps/api
     restart: unless-stopped
-    command: celery -A app.workers.celery_app beat --loglevel=info
+    command: celery -A app.workers.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
     environment: *api_env
     depends_on:
       redis:
@@ -84,9 +84,12 @@ services:
   web:
     build:
       context: ./apps/web
+      args:
+        NEXT_PUBLIC_APP_URL: http://localhost:3000
     restart: unless-stopped
     environment:
       PORT: "3000"
+      API_INTERNAL_URL: http://api:8000
     ports:
       - "3000:3000"
     depends_on:
