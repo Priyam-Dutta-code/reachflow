@@ -253,7 +253,7 @@ export default function CampaignsPage() {
                     ].map(([label, value]) => (
                       <div key={String(label)}>
                         <div className="font-display text-xl font-semibold text-ink">{value}</div>
-                        <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
+                        <div className="text-caption uppercase tracking-wide text-muted">{label}</div>
                       </div>
                     ))}
                   </div>
@@ -263,7 +263,7 @@ export default function CampaignsPage() {
                   </div>
 
                   {campaign.eligible_leads === 0 && campaign.total_leads === 0 && (
-                    <p className="mt-3 rounded-card border border-line bg-bg px-3 py-2 text-[13px] leading-5 text-muted">
+                    <p className="mt-3 rounded-card border border-line bg-bg px-3 py-2 text-body-sm leading-5 text-muted">
                       No leads attached yet —{" "}
                       <Link href="/leads" className="font-medium text-accent hover:underline">
                         generate and assign some
@@ -275,7 +275,7 @@ export default function CampaignsPage() {
                   {(campaign.eligible_leads === 0 && campaign.total_leads > 0) ||
                   !user.email_verified ||
                   user.credits <= 0 ? (
-                    <p className="mt-3 rounded-card border border-line bg-bg px-3 py-2 text-[13px] leading-5 text-muted">
+                    <p className="mt-3 rounded-card border border-line bg-bg px-3 py-2 text-body-sm leading-5 text-muted">
                       {!user.email_verified
                         ? "Verify your email to unlock sending — resend the link from Settings."
                         : user.credits <= 0
