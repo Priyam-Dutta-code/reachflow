@@ -35,6 +35,7 @@ class User(Base):
     emails_sent      = Column(Integer, default=0)
     subscription_id  = Column(String)
     subscription_end = Column(DateTime)
+    billing_period_start = Column(DateTime)  # quota/credit allowance window start
     cashfree_customer = Column(String)
     sender_name      = Column(String)
     sender_email     = Column(String)
