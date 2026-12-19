@@ -22,7 +22,7 @@ export function LeadRecordCard({ lead }: { lead: Showcase["lead"] }) {
     <div className="card-hover rounded-card border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-strong">
-          Lead record
+          Lead record · sample
         </span>
         <span className="rounded-badge border border-line bg-bg px-2 py-0.5 font-mono text-[11px] text-muted">
           {lead.source}
