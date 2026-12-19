@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { GmailConnect, GMAIL_CALLBACK_MESSAGES } from "@/components/GmailConnect";
+import { LoadError } from "@/components/LoadError";
 import { PasswordInput } from "@/components/PasswordInput";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { Badge } from "@/components/ui/Badge";
@@ -103,6 +104,13 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function loadPayments() {
+    setPaymentsError(false);
+    apiFetch<PaymentRow[]>("/api/payments/history")
+      .then(setPayments)
+      .catch(() => setPaymentsError(true));
+  }
+
   useEffect(() => {
     if (!user || seeded) return;
     setSeeded(true);
@@ -115,7 +123,7 @@ export default function SettingsPage() {
       sender_role: user.sender_role || "",
       sender_profile: user.sender_profile || "",
     });
-    apiFetch<PaymentRow[]>("/api/payments/history").then(setPayments).catch(() => setPaymentsError(true));
+    loadPayments();
   }, [user, seeded]);
 
   if (loading || !user) {
@@ -336,7 +344,7 @@ export default function SettingsPage() {
         >
           <GmailConnect user={user} returnTo="settings" onChanged={reload} />
           {testResult?.gmail_oauth?.connected && (
-            <p className="mt-2 text-[13px] text-muted" role="status">
+            <p className="mt-2 text-body-sm text-muted" role="status">
               Gmail connection test:{" "}
               {testResult.gmail_oauth.ok ? (
                 <span className="font-medium text-success">working</span>
@@ -364,7 +372,7 @@ export default function SettingsPage() {
             <summary className="cursor-pointer text-sm font-medium text-ink">
               Advanced: Gmail app-password fallback
             </summary>
-            <p className="mt-2 text-[13px] leading-5 text-muted">
+            <p className="mt-2 text-body-sm leading-5 text-muted">
               Only needed if Connect Gmail is unavailable, or to enable reply detection
               (which reads your inbox — Connect Gmail deliberately can&apos;t). Most people
               should use Connect Gmail above instead of pasting a password here.
@@ -424,10 +432,12 @@ export default function SettingsPage() {
           <div className="mt-5">
             <h3 className="text-sm font-medium text-ink">Payment history</h3>
             {paymentsError ? (
-              <p className="mt-2 text-sm text-danger">
-                Couldn&apos;t load payment history. Refresh to try again — your plan above is
-                unaffected.
-              </p>
+              <div className="mt-2">
+                <LoadError
+                  message="Couldn't load payment history — your plan above is unaffected."
+                  onRetry={loadPayments}
+                />
+              </div>
             ) : payments === null ? (
               <p className="mt-2 text-sm text-muted">Loading…</p>
             ) : payments.length === 0 ? (
