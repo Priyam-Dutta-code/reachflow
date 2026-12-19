@@ -8,8 +8,8 @@ engine, a different product per vertical.
 
 ![ReachFlow landing](docs/img/landing.png)
 
-> A multi-tenant AI outreach SaaS that runs for **₹0/month** on free tiers, is
-> **portable to any Docker host in under 30 minutes**, and treats cold-email
+> A multi-tenant AI outreach SaaS designed to run for **₹0/month** on free
+> tiers, portable to any Docker host via the included compose files, and treats cold-email
 > **compliance as a feature, not an afterthought**. Built solo, end to end:
 > custom auth, ported-and-hardened scrapers, an AI drafting engine, payments,
 > tests, CI, encrypted backups, and a runbook.
@@ -60,7 +60,7 @@ sovereignty.
                  └───────────────────────────────────────────────────────────────────────────┘
 
   escape hatch:  git clone + .env + `docker compose up`  →  Postgres · Redis · api · worker · web
-                 (real Celery worker + beat; restore a backup; live in < 30 min — see CUTOVER.md)
+                 (real Celery worker + beat; restore a backup — see CUTOVER.md; timed drill pending)
 ```
 
 - **Web** — Next.js 15 (App Router) + React 19 + Tailwind v4 (design tokens in
@@ -148,7 +148,7 @@ credentials are supplied. Deploy-time setup of every variable is in
 | [AUDIT.md](docs/AUDIT.md) | V1 baseline audit + the final Extraordinary-bar audit with evidence |
 | [QUALITY.md](docs/QUALITY.md) | Security / a11y / responsive / perf evidence |
 | [PLAYBOOK.md](docs/PLAYBOOK.md) · [LAUNCH.md](docs/LAUNCH.md) | Dogfood loop · first-customers playbook |
-| Self-host | [SETUP_ORACLE.md](docs/SETUP_ORACLE.md) · [SETUP_CLOUDFLARE.md](docs/SETUP_CLOUDFLARE.md) · [CADDY_FALLBACK.md](docs/CADDY_FALLBACK.md) |
+| Self-host | `compose.prod.yml` (any Docker host); older Oracle/Cloudflare notes are archived history, not the current path |
 
 ## Quality bar
 
@@ -157,8 +157,8 @@ in [`docs/AUDIT.md`](docs/AUDIT.md):
 
 - Lighthouse (local prod build): marketing **99** perf / **100** a11y / 100 SEO;
   app pages **94** perf / **100** a11y.
-- **79 API tests** green; `ruff` clean; CI gates every PR
-  (ruff + pytest + migrations · web typecheck + build).
+- **97 API tests** green; `ruff` clean; CI gates pushes to `main` and PRs
+  (ruff + pytest + migrations · web lint + typecheck + build).
 - Flawless 360 → 1536px; tables become cards on mobile; ≥44px taps; zero console
   errors; loading skeletons + designed empty states everywhere.
 - Signup → first generated leads in **under 2 minutes**.
@@ -174,9 +174,16 @@ whole thing.
 
 ## Status
 
-Built ground-up over phases 0–13 (V1 → V2). The live cutover is documented and
-ready; the deployed-CDN Lighthouse re-measure, the cold-start timing, and the
-timed Docker portability drill are the post-deploy closeout (see
-[`docs/AUDIT.md`](docs/AUDIT.md) for what's proven vs. deploy-gated). The
-original engineering plan lives in
+Code-complete for the core loop (signup → onboarding → lead generation or
+CSV/manual import → draft preview → campaign send/follow-up → unsubscribe
+compliance → analytics) with payments **disabled-safe** until Cashfree
+credentials are configured. Paid plans are one-time monthly passes (no
+auto-renewal): quota/credits reset monthly and expired plans return to Free.
+
+What is **not** done until the operator configures it — see
+[`COMPLETION_REPORT.md`](COMPLETION_REPORT.md) and
+[`docs/LAUNCH.md`](docs/LAUNCH.md) for exact steps: Cashfree KYC/keys, SMTP
+for verification/reset email, production env on Vercel/Render/Supabase,
+Umami, a monitored support inbox, legal review, and the timed Docker
+portability drill. The original engineering plan lives in
 [`REACHFLOW_V2_MASTER_PLAN.md`](REACHFLOW_V2_MASTER_PLAN.md).
