@@ -101,6 +101,7 @@ def register(
         leads_quota=plan["leads_quota"],
         leads_used=0,
         emails_sent=0,
+        billing_period_start=datetime.utcnow(),
     )
     db.add(user)
     db.commit()
@@ -358,7 +359,7 @@ def onboard(
     db: Session = Depends(get_db),
 ):
     enforce_rate_limit(request, "auth_onboard", limit=8, window_seconds=60, identifier=current_user.id)
-    update_sensitive_fields(current_user, body.model_dump())
+    update_sensitive_fields(current_user, body.model_dump(exclude_unset=True))
     db.commit()
     db.refresh(current_user)
     return {"message": "Onboarded", "user": user_dict(current_user)}
@@ -372,11 +373,11 @@ def update_profile(
     db: Session = Depends(get_db),
 ):
     enforce_rate_limit(request, "auth_profile", limit=20, window_seconds=60, identifier=current_user.id)
-    payload = body.model_dump(exclude_none=True)
+    payload = body.model_dump(exclude_unset=True, exclude_none=True)
     if not payload:
         return {"message": "No changes submitted", "user": user_dict(current_user)}
 
-    update_sensitive_fields(current_user, payload)
+    update_sensitive_fields(current_user, payload, allow_secret_clear=True)
     db.commit()
     db.refresh(current_user)
     return {"message": "Updated", "user": user_dict(current_user)}
