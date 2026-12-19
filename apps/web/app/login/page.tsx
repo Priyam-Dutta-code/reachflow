@@ -32,11 +32,22 @@ function LoginForm() {
           noValidate
           onSubmit={async (event) => {
             event.preventDefault();
+            if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+              setError("Enter a valid email address.");
+              return;
+            }
+            if (!password) {
+              setError("Enter your password.");
+              return;
+            }
             setBusy(true);
             setError("");
             try {
               await login(email.trim(), password);
-              router.replace(searchParams.get("next") || "/dashboard");
+              const next = searchParams.get("next") || "";
+              // Internal paths only — never an open redirect.
+              const safeNext = /^\/(?!\/)/.test(next) ? next : "/dashboard";
+              router.replace(safeNext);
             } catch (loginError) {
               setError(loginError instanceof Error ? loginError.message : "Login failed.");
             } finally {
