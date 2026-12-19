@@ -41,6 +41,8 @@ def create_app() -> FastAPI:
                 raise RuntimeError("Refusing to boot in production: " + "; ".join(problems))
             for problem in problems:
                 logger.warning("boot check: %s (ok outside production)", problem)
+        for warning in settings.config_warnings():
+            logger.warning("config check: %s", warning)
         if not get_secret_manager().enabled:
             logger.warning("secret encryption DISABLED (no APP_ENCRYPTION_KEY)")
         logger.info("ReachFlow API %s up (env=%s)", API_VERSION, settings.app_env)
