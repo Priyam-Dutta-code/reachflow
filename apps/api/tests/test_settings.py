@@ -14,7 +14,7 @@ def test_boot_problems_flag_placeholders():
     assert any("APP_ENCRYPTION_KEY" in p for p in problems)
     assert any("JWT_SECRET" in p for p in problems)
 
-    s = Settings(app_encryption_key="real-key", jwt_secret="real-secret")
+    s = Settings(app_encryption_key="real-key", jwt_secret="real-secret-that-is-long-enough-123")
     assert s.boot_problems() == []
 
 
