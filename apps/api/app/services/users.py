@@ -4,12 +4,15 @@
 with `email_verified`. The vertical→plan remap rules and `missing_setup[]`
 logic are V1 behavior, unchanged.
 """
+from datetime import datetime, timedelta
+
 from sqlalchemy.orm import Session
 
 from app.core.security import get_secret_manager
 from app.db.models import PlanType, User
 from app.services.verticals import (
     entitlements_for_user,
+    equivalent_plan,
     get_plan,
     get_vertical_config,
     matching_plan_key,
@@ -33,58 +36,104 @@ def migrate_sensitive_fields(user: User, db: Session) -> None:
         db.refresh(user)
 
 
+ALLOWANCE_WINDOW = timedelta(days=30)
+
+
 def ensure_product_profile(user: User, db: Session) -> None:
-    """Normalize vertical/plan_key/plan and top up free-plan quotas."""
+    """Normalize vertical/plan and enforce the billing lifecycle.
+
+    Runs on every authenticated request, so it must be cheap and must NOT
+    refill allowances: credits/quota reset only when the 30-day allowance
+    window rolls over, and a paid plan downgrades to free once
+    ``subscription_end`` passes. (Previously free credits were topped back
+    up on every request, so they never actually ran out.)
+    """
     changed = False
+    now = datetime.utcnow()
 
     normalized_vertical = normalize_vertical(user.vertical)
     if user.vertical != normalized_vertical:
         user.vertical = normalized_vertical
         changed = True
 
-    expected_plan_key = (user.plan_key or "").strip() or matching_plan_key(
-        normalized_vertical, user.plan
-    )
-    if user.plan_key != expected_plan_key:
-        user.plan_key = expected_plan_key
+    current_plan = plan_for_user(user)
+    if current_plan.get("vertical") != normalized_vertical:
+        # plan_key belongs to another vertical (legacy rows) — remap to a
+        # plan worth no more than the current one (never a free upgrade)
+        remapped = equivalent_plan(normalized_vertical, current_plan)
+        user.plan_key = remapped["id"]
+        current_plan = remapped
+        changed = True
+    elif not (user.plan_key or "").strip():
+        user.plan_key = current_plan["id"]
         changed = True
 
-    current_plan = plan_for_user(user)
     if user.plan != current_plan["plan_type"]:
         user.plan = current_plan["plan_type"]
         changed = True
 
-    if user.plan == PlanType.free:
-        if (user.leads_quota or 0) != current_plan["leads_quota"]:
-            user.leads_quota = current_plan["leads_quota"]
-            changed = True
-        if (user.credits or 0) < current_plan["credits"]:
-            user.credits = current_plan["credits"]
-            changed = True
+    # Paid plan expired -> downgrade to the free plan of the same vertical.
+    # Credits already granted/purchased are kept; entitlements and the lead
+    # quota drop to free levels and usage resets for the new window.
+    if (
+        user.plan != PlanType.free
+        and user.subscription_end is not None
+        and user.subscription_end <= now
+    ):
+        free_plan = get_plan(matching_plan_key(normalized_vertical, PlanType.free))
+        user.plan = PlanType.free
+        user.plan_key = free_plan["id"]
+        user.leads_quota = free_plan["leads_quota"]
+        user.leads_used = 0
+        user.subscription_end = None
+        user.billing_period_start = now
+        current_plan = free_plan
+        changed = True
+
+    if user.plan == PlanType.free and (user.leads_quota or 0) != current_plan["leads_quota"]:
+        user.leads_quota = current_plan["leads_quota"]
+        changed = True
+
+    # Monthly allowance rollover (free plans; paid usage resets on purchase).
+    if user.billing_period_start is None:
+        user.billing_period_start = user.created_at or now
+        changed = True
+    if user.plan == PlanType.free and now >= user.billing_period_start + ALLOWANCE_WINDOW:
+        user.leads_used = 0
+        user.credits = max(user.credits or 0, current_plan["credits"])
+        user.billing_period_start = now
+        changed = True
 
     if changed:
         db.commit()
         db.refresh(user)
 
 
-def update_sensitive_fields(user: User, fields: dict) -> None:
+def update_sensitive_fields(
+    user: User, fields: dict, *, allow_secret_clear: bool = False
+) -> None:
     """Apply profile updates; encrypts secrets, remaps plan on vertical change."""
     sm = get_secret_manager()
     for field, value in fields.items():
         if field == "vertical":
             next_vertical = normalize_vertical(value)
-            mapped_plan = get_plan(matching_plan_key(next_vertical, user.plan), next_vertical)
+            if next_vertical == normalize_vertical(user.vertical):
+                user.vertical = next_vertical
+                continue  # same workflow: plan must not change at all
+            mapped_plan = equivalent_plan(next_vertical, plan_for_user(user))
             user.vertical = next_vertical
             user.plan = mapped_plan["plan_type"]
             user.plan_key = mapped_plan["id"]
             user.leads_quota = mapped_plan["leads_quota"]
-            if user.plan == PlanType.free:
-                user.credits = mapped_plan["credits"]
-            else:
-                user.credits = max(user.credits or 0, mapped_plan["credits"])
+            if mapped_plan["plan_type"] == PlanType.free:
+                user.subscription_end = None
+            # Credits and usage carry over unchanged — switching vertical
+            # must not refill allowances or upgrade entitlements.
             continue
         if field in {"gmail_password", "groq_api_key"}:
-            setattr(user, field, sm.encrypt(value))
+            if not value and not allow_secret_clear:
+                continue  # omitted/blank secret must not wipe the stored one
+            setattr(user, field, sm.encrypt(value or ""))
         else:
             setattr(user, field, value)
 
@@ -127,6 +176,8 @@ def user_dict(user: User) -> dict:
         "onboarded": bool(user.sender_name and user.sender_email),
         "has_gmail_password": bool(user.gmail_password),
         "has_groq_api_key": bool(user.groq_api_key),
+        "subscription_end": str(user.subscription_end) if user.subscription_end else None,
+        "billing_period_start": str(user.billing_period_start) if user.billing_period_start else None,
         "missing_setup": missing_setup,
         "entitlements": entitlements,
     }
