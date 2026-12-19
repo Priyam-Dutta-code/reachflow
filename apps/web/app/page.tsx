@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { CAPABILITIES, FAQ, HOW_IT_WORKS } from "@/lib/marketing";
 
 export const metadata: Metadata = {
-  title: "ReachFlow — find the right inboxes. Send emails that get answered.",
+  title: { absolute: "ReachFlow — find the right inboxes. Send emails that get answered." },
   description:
     "Lead discovery from named public sources, vertical-aware AI drafting, and compliant campaigns — one workspace that reshapes itself for job seekers, recruiters, agencies, growth teams, and partnerships.",
   alternates: { canonical: "/" },
