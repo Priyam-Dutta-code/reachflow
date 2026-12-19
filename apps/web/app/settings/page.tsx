@@ -66,6 +66,9 @@ export default function SettingsPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<IntegrationResult | null>(null);
   const [payments, setPayments] = useState<PaymentRow[] | null>(null);
+  const [paymentsError, setPaymentsError] = useState(false);
+  const [disconnecting, setDisconnecting] = useState<string | null>(null);
+  const [resendingVerify, setResendingVerify] = useState(false);
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [changingPassword, setChangingPassword] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -85,7 +88,7 @@ export default function SettingsPage() {
       sender_role: user.sender_role || "",
       sender_profile: user.sender_profile || "",
     });
-    apiFetch<PaymentRow[]>("/api/payments/history").then(setPayments).catch(() => setPayments([]));
+    apiFetch<PaymentRow[]>("/api/payments/history").then(setPayments).catch(() => setPaymentsError(true));
   }, [user, seeded]);
 
   if (loading || !user) {
@@ -103,9 +106,18 @@ export default function SettingsPage() {
   async function saveProfile() {
     setSavingProfile(true);
     try {
+      if (profile.name.trim().length < 2 || profile.sender_name.trim().length < 2) {
+        toast("Name and sender name need at least 2 characters.", "error");
+        return;
+      }
+      if (profile.sender_email.trim() && !/^\S+@\S+\.\S+$/.test(profile.sender_email.trim())) {
+        toast("Sender email doesn't look valid.", "error");
+        return;
+      }
+      // Send every field (trimmed) so clearing phone/LinkedIn/blurb sticks.
       const payload: Record<string, string> = {};
       for (const [key, value] of Object.entries(profile)) {
-        if (value.trim()) payload[key] = value.trim();
+        payload[key] = value.trim();
       }
       await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify(payload) });
       await reload();
@@ -147,6 +159,35 @@ export default function SettingsPage() {
       toast(error instanceof Error ? error.message : "Test failed.", "error");
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function disconnect(field: "gmail_password" | "groq_api_key", label: string) {
+    setDisconnecting(field);
+    try {
+      await apiFetch("/api/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ [field]: "" }),
+      });
+      setTestResult(null);
+      await reload();
+      toast(`${label} disconnected and removed from your account.`, "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Disconnect failed.", "error");
+    } finally {
+      setDisconnecting(null);
+    }
+  }
+
+  async function resendVerification() {
+    setResendingVerify(true);
+    try {
+      await apiFetch("/api/auth/resend-verification", { method: "POST" });
+      toast("Verification email sent. Check your inbox.", "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not resend.", "error");
+    } finally {
+      setResendingVerify(false);
     }
   }
 
@@ -200,6 +241,18 @@ export default function SettingsPage() {
           title="Your workspace, your rules"
           description="Identity, workflow, integrations, plan, and security in one place. Secrets are encrypted and never shown back."
         />
+
+        {!user.email_verified && (
+          <div className="flex flex-col gap-3 rounded-card border border-warning/25 bg-warning-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="status">
+            <p className="text-sm leading-6 text-warning">
+              Your email ({user.email}) isn&apos;t verified yet — campaign sending stays locked
+              until you confirm it.
+            </p>
+            <Button variant="secondary" size="sm" loading={resendingVerify} onClick={() => void resendVerification()}>
+              Resend verification email
+            </Button>
+          </div>
+        )}
 
         {/* profile & sender identity */}
         <Section title="Profile & sender identity" description="Powers every draft — emails are written as this person.">
@@ -271,6 +324,18 @@ export default function SettingsPage() {
                     disabled={!user.has_gmail_password && !user.has_groq_api_key}>
               Test connections
             </Button>
+            {user.has_gmail_password && (
+              <Button variant="ghost" loading={disconnecting === "gmail_password"}
+                      onClick={() => void disconnect("gmail_password", "Gmail")}>
+                Disconnect Gmail
+              </Button>
+            )}
+            {user.has_groq_api_key && (
+              <Button variant="ghost" loading={disconnecting === "groq_api_key"}
+                      onClick={() => void disconnect("groq_api_key", "Groq")}>
+                Disconnect Groq
+              </Button>
+            )}
           </div>
         </Section>
 
@@ -281,6 +346,12 @@ export default function SettingsPage() {
               <p className="text-sm text-ink">
                 <span className="font-semibold">{user.plan_name}</span>
                 <span className="text-muted"> · {user.credits} email credits</span>
+                {user.subscription_end && (
+                  <span className="block text-muted">
+                    Paid month ends {user.subscription_end.slice(0, 10)} — no auto-renewal; you
+                    return to Free with data and credits intact.
+                  </span>
+                )}
               </p>
               <ProgressMeter className="mt-3" label="Monthly lead quota" value={user.leads_used} max={user.leads_quota} />
             </div>
@@ -290,7 +361,12 @@ export default function SettingsPage() {
           </div>
           <div className="mt-5">
             <h3 className="text-sm font-medium text-ink">Payment history</h3>
-            {payments === null ? (
+            {paymentsError ? (
+              <p className="mt-2 text-sm text-danger">
+                Couldn&apos;t load payment history. Refresh to try again — your plan above is
+                unaffected.
+              </p>
+            ) : payments === null ? (
               <p className="mt-2 text-sm text-muted">Loading…</p>
             ) : payments.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No payments yet — you&apos;re on the free plan.</p>
@@ -407,6 +483,7 @@ export default function SettingsPage() {
                     body: JSON.stringify({ password: deletePassword }),
                   });
                   clearAccessToken();
+                  await logout().catch(() => {});
                   router.replace("/");
                 } catch (error) {
                   toast(error instanceof Error ? error.message : "Deletion failed.", "error");
