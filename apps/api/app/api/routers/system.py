@@ -51,6 +51,7 @@ def health(response: Response):
             "payments_enabled": settings.payments_enabled,
             "cashfree_env": settings.cashfree_env,
             "smtp_configured": settings.smtp_configured,
+            "gmail_oauth_configured": settings.gmail_oauth_configured,
             "cron_secret_set": bool(settings.cron_secret),
             "alert_email_set": bool(settings.alert_email),
         },
