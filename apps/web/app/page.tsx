@@ -1,10 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import {
+  BadgeCheck,
+  CreditCard,
+  Inbox,
+  Layers,
+  PenLine,
+  Repeat2,
+  ShieldCheck,
+  Send as SendIcon,
+  UserCheck,
+} from "lucide-react";
+
 import { NewsletterRow } from "@/components/marketing/NewsletterRow";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { VerticalHero } from "@/components/marketing/VerticalHero";
+import { Reveal } from "@/components/Reveal";
 import { buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CAPABILITIES, FAQ, HOW_IT_WORKS } from "@/lib/marketing";
@@ -50,7 +63,7 @@ export default function LandingPage() {
       />
       <SiteHeader />
 
-      <main>
+      <main id="main-content" tabIndex={-1} className="outline-none">
         {/* hero */}
         <section className="hero-backdrop mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
           <div className="max-w-3xl">
@@ -58,7 +71,7 @@ export default function LandingPage() {
               <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
               Five workflows · one workspace
             </span>
-            <h1 className="mt-6 font-display text-5xl font-semibold leading-[1.02] tracking-[-0.02em] text-ink sm:text-[4rem] lg:text-[4.6rem]">
+            <h1 className="mt-6 font-display text-5xl font-semibold leading-[1.02] tracking-[-0.02em] text-ink sm:text-display lg:text-display-lg">
               Find the right inboxes.
               <br />
               Send emails that <span className="text-gradient-accent">get answered.</span>
@@ -69,6 +82,19 @@ export default function LandingPage() {
               search, recruiting, agencies, business growth, and partnerships.
             </p>
           </div>
+          <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-ink-soft" aria-label="Why teams trust ReachFlow">
+            {[
+              { icon: BadgeCheck, label: "Leads from named public sources" },
+              { icon: UserCheck, label: "You approve every send" },
+              { icon: ShieldCheck, label: "Working unsubscribe on every email" },
+              { icon: CreditCard, label: "Free plan · no card required" },
+            ].map((item) => (
+              <li key={item.label} className="inline-flex items-center gap-1.5">
+                <item.icon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                {item.label}
+              </li>
+            ))}
+          </ul>
           <div className="mt-10">
             <VerticalHero />
           </div>
@@ -80,15 +106,20 @@ export default function LandingPage() {
           <h2 id="how-heading" className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
             From a cold list to a sent campaign
           </h2>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {HOW_IT_WORKS.map((item) => (
+          <Reveal className="mt-8 grid gap-4 md:grid-cols-3">
+            {[Layers, Inbox, Repeat2].map((Icon, index) => { const item = HOW_IT_WORKS[index]; return (
               <Card key={item.step} className="card-hover p-6">
-                <span className="font-mono text-sm font-medium text-accent">{item.step}</span>
-                <h3 className="mt-3 font-display text-xl font-semibold text-ink">{item.title}</h3>
+                <span className="flex items-center justify-between">
+                  <span className="grid h-10 w-10 place-items-center rounded-control bg-accent-tint text-accent-strong">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="font-mono text-sm font-medium text-accent">{item.step}</span>
+                </span>
+                <h3 className="mt-4 font-display text-xl font-semibold text-ink">{item.title}</h3>
                 <p className="mt-2.5 text-sm leading-7 text-ink-soft">{item.copy}</p>
               </Card>
-            ))}
-          </div>
+            ); })}
+          </Reveal>
         </section>
 
         {/* why reachflow — honest capabilities */}
@@ -98,18 +129,25 @@ export default function LandingPage() {
             <h2 id="why-heading" className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
               What it actually does
             </h2>
-            <p className="mt-3 text-[15px] leading-7 text-muted">
+            <p className="mt-3 text-body leading-7 text-muted">
               No invented numbers, no fake logos — just what the product actually does.
             </p>
           </div>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map((item) => (
-              <Card key={item.title} className="card-hover p-6">
-                <h3 className="font-display text-lg font-semibold text-ink">{item.title}</h3>
-                <p className="mt-2.5 text-sm leading-7 text-ink-soft">{item.copy}</p>
+          <Reveal className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[Layers, Inbox, PenLine, SendIcon, Repeat2, ShieldCheck].map((Icon, index) => { const item = CAPABILITIES[index]; return (
+              <Card key={item.title} className="card-hover group relative overflow-hidden p-6">
+                <span
+                  className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-accent/10 blur-2xl transition-opacity duration-300 group-hover:bg-accent/20"
+                  aria-hidden="true"
+                />
+                <span className="relative grid h-10 w-10 place-items-center rounded-control bg-accent-tint text-accent-strong">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="relative mt-4 font-display text-lg font-semibold text-ink">{item.title}</h3>
+                <p className="relative mt-2.5 text-sm leading-7 text-ink-soft">{item.copy}</p>
               </Card>
-            ))}
-          </div>
+            ); })}
+          </Reveal>
         </section>
 
         {/* FAQ */}
@@ -123,7 +161,7 @@ export default function LandingPage() {
             <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {FAQ.map((item) => (
                 <details key={item.q} className="group p-5">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium text-ink">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-ink">
                     {item.q}
                     <span
                       className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line text-muted transition-transform group-open:rotate-45"
@@ -151,7 +189,7 @@ export default function LandingPage() {
               <h2 className="font-display text-3xl font-semibold tracking-tight text-ink">
                 Pick a workflow and run your first outreach today.
               </h2>
-              <p className="mt-3 text-[15px] leading-7 text-muted">
+              <p className="mt-3 text-body leading-7 text-muted">
                 Free to start. No card. Switch workflows anytime.
               </p>
             </div>
