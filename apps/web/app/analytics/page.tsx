@@ -180,7 +180,7 @@ export default function AnalyticsPage() {
                 <div className="mt-4 space-y-4">
                   {data.funnel.map((stage) => (
                     <div key={stage.stage}>
-                      <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+                      <div className="mb-1.5 flex items-baseline justify-between text-body-sm">
                         <span className="font-medium text-ink-soft">{stage.stage}</span>
                         <span className="font-mono text-xs text-muted">{stage.count}</span>
                       </div>

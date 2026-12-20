@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+
+import { Logo } from "@/components/Logo";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -21,9 +23,7 @@ function ResetPasswordForm() {
   return (
     <div className="grid min-h-dvh place-items-center bg-bg px-4">
       <Card className="w-full max-w-md p-6 sm:p-8">
-        <Link href="/" className="font-display text-xl font-semibold text-ink">
-          ReachFlow
-        </Link>
+        <Logo />
         <h1 className="mt-6 font-display text-2xl font-semibold text-ink">Set a new password</h1>
 
         {!token ? (

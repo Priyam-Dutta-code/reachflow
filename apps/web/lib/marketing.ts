@@ -129,7 +129,7 @@ export const CAPABILITIES = [
   },
   {
     title: "Your Gmail, your deliverability",
-    copy: "Sending runs through your own Gmail with an app password — your identity in every footer, your reputation under your control, working unsubscribe links built in.",
+    copy: "Sending runs through your own Gmail via secure Google sign-in (send-only permission, revocable anytime) — your identity in every footer, your reputation under your control, working unsubscribe links built in.",
   },
   {
     title: "The full loop in one place",
@@ -166,7 +166,7 @@ export const FAQ = [
   },
   {
     q: "Do I need my own API keys or Gmail?",
-    a: "You can explore and generate a sample without any setup. To send real email you connect a Gmail app password; AI drafting works out of the box and can use your own Groq key if you prefer.",
+    a: "You can explore and generate a sample without any setup. To send real email you connect Gmail with Google sign-in (send-only permission — ReachFlow never reads your inbox); AI drafting works out of the box and can use your own Groq key if you prefer.",
   },
   {
     q: "How does ReachFlow handle compliance?",
@@ -174,7 +174,7 @@ export const FAQ = [
   },
   {
     q: "How is my data handled?",
-    a: "Your leads, campaigns, and logs are scoped to your account. Sensitive credentials like Gmail app passwords and API keys are encrypted before storage and never shown back, even to you.",
+    a: "Your leads, campaigns, and logs are scoped to your account. Sensitive credentials like Gmail connection tokens and API keys are encrypted before storage and never shown back, even to you.",
   },
   {
     q: "Can I switch workflows later?",

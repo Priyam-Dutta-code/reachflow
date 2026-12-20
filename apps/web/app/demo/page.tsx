@@ -7,6 +7,8 @@ import { ArrowRight, Eye, Inbox, Play, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { SiteFooter } from "@/components/marketing/SiteFooter";
+import { SiteHeader } from "@/components/marketing/SiteHeader";
 import { MonoEmail } from "@/components/marketing/SignatureElement";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -51,9 +53,18 @@ export default function DemoPage() {
       key: "lead",
       header: "Lead",
       render: (row) => (
-        <span>
-          <span className="block font-medium text-ink">{row.name}</span>
-          <span className="block font-mono text-xs text-muted">{row.email}</span>
+        <span className="flex min-w-0 items-center gap-3">
+          <span
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-tint text-xs font-bold text-accent-strong"
+            aria-hidden="true"
+          >
+            {row.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium text-ink">{row.name}</span>
+            <span className="block truncate font-mono text-xs text-muted">{row.email}</span>
+            <span className="block truncate text-xs text-muted">{row.company} · {row.location}</span>
+          </span>
         </span>
       ),
     },
@@ -73,6 +84,7 @@ export default function DemoPage() {
 
   return (
     <div className="min-h-dvh bg-bg text-ink">
+      <SiteHeader />
       {/* demo banner */}
       <div className="border-b border-accent/20 bg-accent-tint">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
@@ -80,17 +92,16 @@ export default function DemoPage() {
             <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             You&apos;re exploring sample data — nothing here is real or sent.
           </p>
-          <span className="flex items-center gap-4 text-sm">
-            <Link href="/" className="font-medium text-accent-strong hover:underline">Home</Link>
-            <Link href="/pricing" className="font-medium text-accent-strong hover:underline">Pricing</Link>
-            <Link href={`/signup?vertical=${vertical}`} className="font-semibold text-accent-strong underline">
-              Start free to run it live
-            </Link>
-          </span>
+          <Link
+            href={`/signup?vertical=${vertical}`}
+            className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-semibold text-accent-strong underline"
+          >
+            Start free to run it live
+          </Link>
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto outline-none w-full max-w-6xl px-4 py-8 sm:px-6">
         <PageHeader
           eyebrow="Live demo"
           title={config.dashboardTitle}
@@ -103,14 +114,14 @@ export default function DemoPage() {
         />
 
         {/* vertical switcher */}
-        <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
+        <div className="scroll-fade-x -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {VERTICAL_LIST.map((item) => (
             <button
               key={item.id}
               onClick={() => setVertical(item.id)}
               aria-pressed={item.id === vertical}
               className={cn(
-                "min-h-11 shrink-0 rounded-control border px-3.5 py-2 text-sm font-medium transition-colors",
+                "min-h-11 shrink-0 whitespace-nowrap rounded-control border px-3.5 py-2 text-sm font-medium transition-colors",
                 item.id === vertical
                   ? "border-accent/30 bg-accent-tint text-accent-strong"
                   : "border-line bg-surface text-ink-soft hover:text-ink"
@@ -130,7 +141,7 @@ export default function DemoPage() {
                 label: "Overview",
                 content: (
                   <div className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                       <Stat label="Leads" value={workspace.leads.length} detail={`${ready} ready to send`} />
                       <Stat label="Emails sent" value={sent} detail="via your own Gmail" />
                       <Stat label="Replies" value={replied} detail={`${Math.round((replied / Math.max(sent, 1)) * 100)}% reply rate`} />
@@ -180,7 +191,7 @@ export default function DemoPage() {
                       </div>
                       <StatusPill status="active" />
                     </div>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                    <div className="mt-4 grid grid-cols-3 gap-3">
                       <Stat label="Attached" value={workspace.campaign.total_leads} />
                       <Stat label="Sent" value={workspace.campaign.total_sent} />
                       <Stat label="Replied" value={workspace.campaign.total_replied} />
@@ -246,7 +257,7 @@ export default function DemoPage() {
 
         {/* final CTA */}
         <Card className="mt-10 flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl text-[15px] leading-7 text-ink-soft">
+          <p className="max-w-xl text-body leading-7 text-ink-soft">
             This is the real interface on sample data. Your version generates live leads from
             public sources and sends through your own Gmail.
           </p>
@@ -256,6 +267,7 @@ export default function DemoPage() {
         </Card>
       </main>
 
+      <SiteFooter />
       <Drawer
         open={previewLead !== null}
         onClose={() => setPreviewLead(null)}

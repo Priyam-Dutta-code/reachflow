@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Logo } from "@/components/Logo";
+import { SkipLink } from "@/components/SkipLink";
 import { PasswordInput } from "@/components/PasswordInput";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { Button } from "@/components/ui/Button";
@@ -67,11 +69,11 @@ function SignupForm() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
-      <Card className="w-full max-w-2xl p-6 sm:p-8">
-        <Link href="/" className="font-display text-xl font-semibold text-ink">
-          ReachFlow
-        </Link>
+    <div className="hero-backdrop grid min-h-dvh place-items-center bg-bg px-4 py-8 sm:py-10">
+      <SkipLink />
+      <main id="main-content" tabIndex={-1} className="w-full max-w-2xl outline-none">
+      <Card className="w-full p-5 shadow-pop sm:p-8">
+<Logo />
         <h1 className="mt-6 font-display text-2xl font-semibold text-ink">Create your account</h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           Pick the workflow first — it shapes your dashboard, lead sources, email tone, and pricing.
@@ -124,9 +126,12 @@ function SignupForm() {
             </p>
           )}
 
-          <Button type="submit" loading={busy} className="w-full">
+          <Button type="submit" loading={busy} className="w-full" size="lg">
             Start free
           </Button>
+          <p className="text-center text-sm font-medium text-ink-soft">
+            No credit card required · Free plan included · You approve every send
+          </p>
           <p className="text-center text-xs leading-5 text-muted">
             By creating an account you agree to our{" "}
             <Link href="/terms" className="font-medium text-accent hover:underline">Terms</Link>,{" "}
@@ -142,6 +147,7 @@ function SignupForm() {
           </Link>
         </p>
       </Card>
+      </main>
     </div>
   );
 }

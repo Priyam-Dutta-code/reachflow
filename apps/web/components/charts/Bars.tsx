@@ -38,7 +38,7 @@ export function Bars({
           );
         })}
       </svg>
-      <figcaption className="mt-2 flex justify-between font-mono text-[10px] text-muted">
+      <figcaption className="mt-2 flex justify-between font-mono text-micro text-muted">
         <span>{data[0]?.label}</span>
         <span>{data[data.length - 1]?.label}</span>
       </figcaption>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Logo } from "@/components/Logo";
 import { SLUG_BY_VERTICAL } from "@/lib/marketing";
 import { VERTICAL_LIST } from "@/lib/verticals";
 
@@ -22,14 +23,13 @@ export function SiteFooter() {
     <footer className="mt-24 border-t border-line bg-surface">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div className="max-w-xs">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-control bg-accent font-display text-sm font-bold text-bg">
-              R
-            </span>
-            <span className="font-display text-lg font-semibold text-ink">ReachFlow</span>
-          </div>
+          <Logo />
           <p className="mt-4 text-sm leading-6 text-muted">
             Find the right inboxes. Send emails that get answered.
+          </p>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            Questions? Use the feedback button inside your workspace — it reaches the
+            person building ReachFlow directly.
           </p>
         </div>
         <div>
@@ -60,7 +60,7 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Legal & contact</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Legal</h3>
           <ul className="mt-4 space-y-2.5">
             {LEGAL_LINKS.map((link) => (
               <li key={link.href}>
@@ -70,12 +70,9 @@ export function SiteFooter() {
               </li>
             ))}
             <li>
-              <a
-                href="mailto:hello@reachflow.app"
-                className="text-sm text-ink-soft transition-colors hover:text-ink"
-              >
-                Contact
-              </a>
+              <Link href="/signup" className="text-sm text-ink-soft transition-colors hover:text-ink">
+                Contact via in-app feedback
+              </Link>
             </li>
           </ul>
         </div>

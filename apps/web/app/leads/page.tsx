@@ -324,7 +324,7 @@ export default function LeadStudioPage() {
       key: "source",
       header: "Source",
       render: (row) => (
-        <span className="rounded-badge border border-line bg-bg px-2 py-0.5 font-mono text-[11px] text-muted">
+        <span className="rounded-badge border border-line bg-bg px-2 py-0.5 font-mono text-caption text-muted">
           {SOURCE_LABELS[row.source] || row.source}
         </span>
       ),
@@ -548,14 +548,14 @@ export default function LeadStudioPage() {
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3">
                   <dt className="text-muted">{label}</dt>
-                  <dd className={cn("text-right text-ink", label === "Email" && "font-mono text-[13px]")}>
+                  <dd className={cn("text-right text-ink", label === "Email" && "font-mono text-body-sm")}>
                     {value || "—"}
                   </dd>
                 </div>
               ))}
             </dl>
             {drawerLead.notes && (
-              <p className="rounded-card border border-line bg-bg px-3 py-2 text-[13px] leading-5 text-muted">
+              <p className="rounded-card border border-line bg-bg px-3 py-2 text-body-sm leading-5 text-muted">
                 {drawerLead.notes}
               </p>
             )}
@@ -584,7 +584,7 @@ export default function LeadStudioPage() {
             {!drawerLead.email ? (
               <p className="text-sm leading-6 text-muted">No email route found for this lead yet.</p>
             ) : previewLoading ? (
-              <div className="rounded-card border border-line bg-bg p-4 font-mono text-[13px] text-muted" role="status">
+              <div className="rounded-card border border-line bg-bg p-4 font-mono text-body-sm text-muted" role="status">
                 Drafting…
               </div>
             ) : previewError ? (
@@ -595,8 +595,8 @@ export default function LeadStudioPage() {
                 </button>
               </div>
             ) : preview ? (
-              <div className="relative rounded-card border border-line bg-surface p-4 font-mono text-[13px] leading-6 text-ink-soft">
-                <span className="absolute right-3 top-3 rounded-badge border border-accent/25 bg-accent-tint px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-accent-strong">
+              <div className="relative rounded-card border border-line bg-surface p-4 font-mono text-body-sm leading-6 text-ink-soft">
+                <span className="absolute right-3 top-3 rounded-badge border border-accent/25 bg-accent-tint px-1.5 py-0.5 text-micro font-medium uppercase tracking-wider text-accent-strong">
                   draft
                 </span>
                 <p className="border-b border-line pb-2 text-muted">

@@ -186,7 +186,7 @@ export function LeadImport({ onImported }: { onImported: () => void | Promise<vo
       <h2 className="font-display text-lg font-semibold text-ink">Bring your own leads</h2>
       <p className="mt-1 text-sm leading-6 text-muted">
         Add one by hand or import a CSV (header row with at least an{" "}
-        <span className="font-mono text-[13px]">email</span> column; name, company, title, and
+        <span className="font-mono text-body-sm">email</span> column; name, company, title, and
         location are picked up too). Imports count against your monthly lead quota, duplicates
         are skipped, and anyone who previously unsubscribed stays suppressed.
       </p>

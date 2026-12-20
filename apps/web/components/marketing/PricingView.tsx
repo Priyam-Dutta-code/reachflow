@@ -2,7 +2,7 @@
 
 /** Vertical-aware pricing wired to the live plans payload + Cashfree
  * checkout (Phase 4 API). Disabled-safe when payments aren't configured. */
-import { Check } from "lucide-react";
+import { BadgeCheck, Check, CreditCard, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -185,21 +185,32 @@ export function PricingView() {
     <div>
       <div className="max-w-3xl">
         <p className="eyebrow">Pricing · {verticalConfig.label}</p>
-        <h1 className="mt-3 font-display text-5xl font-semibold tracking-[-0.02em] text-ink sm:text-[3.6rem]">
+        <h1 className="mt-3 font-display text-5xl font-semibold tracking-[-0.02em] text-ink sm:text-display-sm">
           {verticalConfig.pricingHeadline}
         </h1>
         <p className="mt-4 text-lg leading-8 text-muted">{verticalConfig.pricingSummary}</p>
+        <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-ink-soft" aria-label="Billing reassurances">
+          <li className="inline-flex items-center gap-1.5">
+            <CreditCard className="h-4 w-4 text-accent" aria-hidden="true" /> No card to start
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" /> No auto-debit — paid plans are one-month passes
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <BadgeCheck className="h-4 w-4 text-accent" aria-hidden="true" /> Cancel anytime by simply not renewing
+          </li>
+        </ul>
       </div>
 
       {/* vertical switcher */}
-      <div className="-mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
+      <div className="scroll-fade-x -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {VERTICAL_LIST.map((item) => (
           <button
             key={item.id}
             onClick={() => setVertical(item.id)}
             aria-pressed={item.id === vertical}
             className={cn(
-              "min-h-11 shrink-0 rounded-control border px-3.5 py-2 text-sm font-medium transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap rounded-control border px-3.5 py-2 text-sm font-medium transition-colors",
               item.id === vertical
                 ? "border-accent/30 bg-accent-tint text-accent-strong"
                 : "border-line bg-surface text-ink-soft hover:text-ink"
@@ -252,7 +263,7 @@ export function PricingView() {
                   {isFree ? "Free" : `₹${plan.amount.toLocaleString("en-IN")}`}
                   {!isFree && <span className="text-sm font-normal text-muted">{plan.per}</span>}
                 </p>
-                <dl className="mt-4 space-y-1.5 border-y border-line py-3 font-mono text-[13px] text-ink-soft">
+                <dl className="mt-4 space-y-1.5 border-y border-line py-3 font-mono text-body-sm text-ink-soft">
                   <div className="flex justify-between"><dt>Leads / month</dt><dd>{plan.leads_quota.toLocaleString("en-IN")}</dd></div>
                   <div className="flex justify-between"><dt>Email credits</dt><dd>{plan.credits.toLocaleString("en-IN")}</dd></div>
                   <div className="flex justify-between"><dt>Campaign slots</dt><dd>{plan.entitlements.campaign_slots}</dd></div>
@@ -261,12 +272,20 @@ export function PricingView() {
                 </dl>
                 <ul className="mt-4 flex-1 space-y-2">
                   {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2 text-[13px] leading-5 text-ink-soft">
+                    <li key={feature} className="flex items-start gap-2 text-body-sm leading-5 text-ink-soft">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                       {feature}
                     </li>
                   ))}
                 </ul>
+                {!isFree && payload.payments_enabled === false && !(user && user.plan_key === plan.id) ? (
+                  <Link
+                    href={user ? "/dashboard" : `/signup?vertical=${vertical}&plan=${encodeURIComponent(plan.id)}`}
+                    className={cn(buttonClasses({ variant: "secondary" }), "mt-5 w-full text-center")}
+                  >
+                    Start free — upgrade when checkout opens
+                  </Link>
+                ) : (
                 <Button
                   variant={isFree || plan.popular ? "primary" : "secondary"}
                   className="mt-5 w-full"
@@ -289,10 +308,64 @@ export function PricingView() {
                         ? "Checkout opening soon"
                         : `Choose ${plan.name}`}
                 </Button>
+                )}
               </Card>
             );
           })}
         </div>
+      )}
+
+      {/* side-by-side comparison (same live payload — amounts unchanged) */}
+      {payload && (
+        <section className="mt-12" aria-labelledby="compare-heading">
+          <h2 id="compare-heading" className="font-display text-2xl font-semibold text-ink">
+            Compare plans side by side
+          </h2>
+          <div className="scroll-fade-x mt-4 overflow-x-auto rounded-card border border-line bg-surface">
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+              <caption className="sr-only">
+                Feature comparison for {verticalConfig.label} plans
+              </caption>
+              <thead>
+                <tr className="border-b border-line">
+                  <th scope="col" className="px-4 py-3.5 font-medium text-muted">Included</th>
+                  {payload.plans.map((plan) => (
+                    <th key={plan.id} scope="col" className="px-4 py-3.5">
+                      <span className="block font-display font-semibold text-ink">{plan.name}</span>
+                      <span className="block text-xs font-normal text-muted">
+                        {plan.amount <= 0 ? "Free" : `₹${plan.amount.toLocaleString("en-IN")}${plan.per}`}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="[&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3">
+                {(
+                  [
+                    ["Leads / month", (plan: Plan) => plan.leads_quota.toLocaleString("en-IN")],
+                    ["Email credits", (plan: Plan) => plan.credits.toLocaleString("en-IN")],
+                    ["Campaign slots", (plan: Plan) => String(plan.entitlements.campaign_slots)],
+                    ["Daily send cap", (plan: Plan) => String(plan.entitlements.daily_send_cap)],
+                    ["Auto follow-ups", (plan: Plan) => (plan.entitlements.follow_up_automation ? "Included" : "—")],
+                    ["Reply checks", (plan: Plan) => (plan.entitlements.reply_checks ? "Included" : "—")],
+                  ] as Array<[string, (plan: Plan) => string]>
+                ).map(([label, render]) => (
+                  <tr key={label} className="border-b border-line last:border-0">
+                    <th scope="row" className="font-medium text-ink-soft">{label}</th>
+                    {payload.plans.map((plan) => (
+                      <td key={plan.id} className="font-mono text-body-sm text-ink">{render(plan)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            Every plan includes verified leads from named public sources, AI-personalised
+            drafts, send controls, and working unsubscribe links. Paid months never
+            auto-renew.
+          </p>
+        </section>
       )}
 
       {/* top-up */}
@@ -322,7 +395,7 @@ export function PricingView() {
             }
           >
             {payload.payments_enabled === false
-              ? "Checkout opening soon"
+              ? "Available when checkout opens"
               : `Buy for ₹${payload.credits.amount.toLocaleString("en-IN")}`}
           </Button>
         </Card>
@@ -334,7 +407,7 @@ export function PricingView() {
         <div className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {PRICING_FAQ.map((item) => (
             <details key={item.q} className="group p-5">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium text-ink">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-ink">
                 {item.q}
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line text-muted transition-transform group-open:rotate-45" aria-hidden="true">
                   +

@@ -12,7 +12,7 @@
   --color-surface-2:     #1B1F26;
   --color-ink:           #F2F5F3;
   --color-ink-soft:      #AAB3AE;
-  --color-muted:         #767E79;
+  --color-muted:         #8A938E; /* 5.7:1 on surface — AA for small text */
   --color-line:          #262B31;
   --color-accent:        #1FCB9F;
   --color-accent-strong: #4DE6C0;
@@ -34,6 +34,16 @@
   --font-body:    var(--font-inter), system-ui, sans-serif;
   --font-mono:    var(--font-jetbrains), ui-monospace, monospace;
 
+  /* formal type scale (replaces ad-hoc text-[Npx] values) */
+  --text-micro: 0.625rem;   /* 10px — badges only */
+  --text-caption: 0.6875rem; /* 11px — meta labels */
+  --text-body-sm: 0.8125rem; /* 13px — dense UI / table text */
+  --text-body: 0.9375rem;    /* 15px — marketing body */
+  --text-lead: 1.0625rem;    /* 17px — wordmark / lead-ins */
+  --text-display-sm: 3.6rem;
+  --text-display: 4rem;
+  --text-display-lg: 4.6rem;
+
   /* shadows / glows */
   --shadow-pop:  0 12px 48px -12px rgb(0 0 0 / 0.7), 0 2px 8px -2px rgb(0 0 0 / 0.5);
   --shadow-glow: 0 0 0 1px rgb(31 203 159 / 0.18), 0 12px 40px -16px rgb(31 203 159 / 0.35);
@@ -47,7 +57,7 @@
     --color-surface-2:     #F4F4EF;
     --color-ink:           #121915;
     --color-ink-soft:      #3E4A45;
-    --color-muted:         #6B7672;
+    --color-muted:         #5F6B66; /* 5.5:1 on white — AA for small text */
     --color-line:          #E6E4DD;
     --color-accent:        #0E6F5C;
     --color-accent-strong: #0A5747;
@@ -120,14 +130,16 @@
 }
 
 /* ── marketing polish ── */
-/* layered aurora (mint + cyan wash) over a faint dot grid — premium depth */
+/* Subtle blurred glow over a faint dot grid. Alphas are capped low and the
+   wash fades out before body copy so text contrast is never reduced:
+   ink/muted on the brightest point still clears AA in both themes. */
 .hero-backdrop {
   background-image:
-    radial-gradient(ellipse 58% 44% at 82% -6%, rgb(31 203 159 / 0.22), transparent 60%),
-    radial-gradient(ellipse 52% 40% at 6% 2%, rgb(34 211 238 / 0.09), transparent 55%),
-    radial-gradient(ellipse 92% 55% at 50% -24%, rgb(77 230 192 / 0.05), transparent 70%),
-    radial-gradient(circle, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+    radial-gradient(ellipse 70% 42% at 85% -18%, rgb(31 203 159 / 0.10), transparent 62%),
+    radial-gradient(ellipse 55% 36% at 4% -10%, rgb(34 211 238 / 0.05), transparent 58%),
+    radial-gradient(circle, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 /* small uppercase label that sits above section headings (Stripe-ish rhythm) */
@@ -140,9 +152,10 @@
 }
 html[data-theme="light"] .hero-backdrop {
   background-image:
-    radial-gradient(ellipse 90% 60% at 70% -10%, rgb(14 111 92 / 0.06), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 78% -16%, rgb(14 111 92 / 0.05), transparent 62%),
     radial-gradient(circle, rgb(18 25 21 / 0.05) 1px, transparent 1px);
   background-size: 100% 100%, 22px 22px;
+  background-repeat: no-repeat, repeat;
 }
 
 .text-gradient-accent {
@@ -189,3 +202,26 @@ html[data-theme="light"] .text-gradient-accent {
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(root) { animation-duration: 0.01ms !important; }
 }
+
+/* horizontal tab/chip rails: fade the trailing edge as a scroll affordance */
+.scroll-fade-x {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
+}
+.scroll-fade-x::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) {
+  .scroll-fade-x { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* reveal-on-scroll (Reveal.tsx) — visible by default, gentle rise once */
+.reveal[data-reveal="pending"] { opacity: 0; transform: translateY(14px); }
+.reveal[data-reveal="shown"] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 480ms ease-out, transform 480ms ease-out;
+}
+
+/* skeleton → content crossfade */
+@keyframes content-in { from { opacity: 0; } to { opacity: 1; } }
+.content-in { animation: content-in 260ms ease-out; }

@@ -25,7 +25,7 @@ export function VerticalHero() {
       <div
         role="tablist"
         aria-label="Choose your workflow"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]"
+        className="scroll-fade-x -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
       >
         {VERTICAL_LIST.map((item) => {
           const selected = item.id === active;
@@ -34,12 +34,28 @@ export function VerticalHero() {
               key={item.id}
               role="tab"
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(event) => {
+                const index = VERTICAL_LIST.findIndex((v) => v.id === item.id);
+                let next: number | null = null;
+                if (event.key === "ArrowRight") next = (index + 1) % VERTICAL_LIST.length;
+                else if (event.key === "ArrowLeft")
+                  next = (index - 1 + VERTICAL_LIST.length) % VERTICAL_LIST.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = VERTICAL_LIST.length - 1;
+                if (next === null) return;
+                event.preventDefault();
+                interacted.current = true;
+                setActive(VERTICAL_LIST[next].id);
+                const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]');
+                tabs?.[next]?.focus();
+              }}
               onClick={() => {
                 interacted.current = true;
                 setActive(item.id);
               }}
               className={cn(
-                "shrink-0 rounded-control border px-3.5 py-2 text-sm font-medium transition-colors min-h-11",
+                "min-h-11 shrink-0 whitespace-nowrap rounded-control border px-3.5 py-2 text-sm font-medium transition-colors",
                 selected
                   ? "border-accent/30 bg-accent-tint text-accent-strong"
                   : "border-line bg-surface text-ink-soft hover:border-accent/20 hover:text-ink"
@@ -56,7 +72,7 @@ export function VerticalHero() {
         key={active}
         className={cn("mt-6", interacted.current && "motion-safe:animate-[hero-in_240ms_ease-out]")}
       >
-        <p className="max-w-2xl text-[15px] leading-7 text-ink-soft">{vertical.landingSummary}</p>
+        <p className="max-w-2xl text-body leading-7 text-ink-soft">{vertical.landingSummary}</p>
 
         <div className="mt-5">
           <SignatureElement showcase={showcase} />

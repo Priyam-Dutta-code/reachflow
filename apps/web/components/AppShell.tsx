@@ -17,6 +17,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FeedbackWidget } from "@/components/FeedbackWidget";
+import { Logo } from "@/components/Logo";
+import { SkipLink } from "@/components/SkipLink";
 import { ProgressMeter } from "@/components/ui/ProgressMeter";
 import { cn } from "@/components/ui/cn";
 import { useAuth } from "@/lib/AuthProvider";
@@ -30,14 +32,7 @@ const NAV = [
 ] as const;
 
 function Wordmark() {
-  return (
-    <Link href="/dashboard" className="flex items-center gap-2" aria-label="ReachFlow workspace">
-      <span className="grid h-8 w-8 place-items-center rounded-control bg-accent font-display text-sm font-bold text-bg">
-        R
-      </span>
-      <span className="font-display text-[17px] font-semibold tracking-tight text-ink">ReachFlow</span>
-    </Link>
-  );
+  return <Logo href="/dashboard" label="ReachFlow workspace" />;
 }
 
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
@@ -102,7 +97,7 @@ function AccountRow() {
         {(user.name || user.email).slice(0, 2).toUpperCase()}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-ink">{user.name || user.email}</p>
+        <p className="truncate text-body-sm font-medium text-ink">{user.name || user.email}</p>
         <p className="truncate text-xs text-muted">{user.email}</p>
       </div>
       <button
@@ -148,6 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-bg">
+      <SkipLink />
       {/* top bar (mobile + desktop) */}
       <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-sm lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
@@ -204,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="content-in min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
 
       <FeedbackWidget />

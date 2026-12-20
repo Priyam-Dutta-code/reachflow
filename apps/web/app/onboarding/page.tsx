@@ -55,7 +55,7 @@ function Stepper({ current }: { current: number }) {
             >
               {stepState === "done" ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </span>
-            <span className={"text-[13px] " + (stepState === "active" ? "font-medium text-ink" : "text-muted")}>
+            <span className={"text-body-sm " + (stepState === "active" ? "font-medium text-ink" : "text-muted")}>
               {label}
             </span>
             {index < STEPS.length - 1 && <span className="h-px w-5 bg-line" aria-hidden="true" />}
@@ -380,7 +380,7 @@ function OnboardingInner() {
                   <summary className="cursor-pointer text-sm font-medium text-ink">
                     Advanced: Gmail app-password fallback
                   </summary>
-                  <p className="mt-2 text-[13px] leading-5 text-muted">
+                  <p className="mt-2 text-body-sm leading-5 text-muted">
                     Only if Connect Gmail is unavailable, or to enable reply detection
                     later. Connect Gmail above is the recommended path.
                   </p>

@@ -176,14 +176,14 @@ export default function CampaignDetailPage() {
             {!previewLead.email ? (
               <p className="text-sm text-muted">No email route for this lead.</p>
             ) : preview ? (
-              <div className="rounded-card border border-line bg-surface p-4 font-mono text-[13px] leading-6 text-ink-soft">
+              <div className="rounded-card border border-line bg-surface p-4 font-mono text-body-sm leading-6 text-ink-soft">
                 <p className="border-b border-line pb-2 text-muted">
                   Subject: <span className="text-ink">{preview.subject}</span>
                 </p>
                 <p className="mt-3 whitespace-pre-wrap">{preview.body}</p>
               </div>
             ) : (
-              <div className="rounded-card border border-line bg-bg p-4 font-mono text-[13px] text-muted" role="status">
+              <div className="rounded-card border border-line bg-bg p-4 font-mono text-body-sm text-muted" role="status">
                 Drafting…
               </div>
             )}

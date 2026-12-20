@@ -3,6 +3,8 @@
 /** Lands from the email link (?token=). Verifies immediately; offers resend
  * for logged-in users when the link expired. */
 import Link from "next/link";
+
+import { Logo } from "@/components/Logo";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -41,9 +43,7 @@ function VerifyEmailInner() {
   return (
     <div className="grid min-h-dvh place-items-center bg-bg px-4">
       <Card className="w-full max-w-md p-6 sm:p-8">
-        <Link href="/" className="font-display text-xl font-semibold text-ink">
-          ReachFlow
-        </Link>
+        <Logo />
         <h1 className="mt-6 font-display text-2xl font-semibold text-ink">Email verification</h1>
 
         {state === "checking" && (
