@@ -13,8 +13,11 @@ const PRODUCT_LINKS = [
 ];
 
 const LEGAL_LINKS = [
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
+  { label: "Refund & cancellation", href: "/refund" },
   { label: "Acceptable use", href: "/acceptable-use" },
 ];
 
@@ -28,8 +31,16 @@ export function SiteFooter() {
             Find the right inboxes. Send emails that get answered.
           </p>
           <p className="mt-3 text-sm leading-6 text-muted">
-            Questions? Use the feedback button inside your workspace — it reaches the
-            person building ReachFlow directly.
+            Operated by Priyam Dutta, Kolkata, India.
+          </p>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            <a href="mailto:duttapriyam03@gmail.com" className="transition-colors hover:text-ink">
+              duttapriyam03@gmail.com
+            </a>
+            <br />
+            <a href="tel:+918276997189" className="transition-colors hover:text-ink">
+              +91 82769 97189
+            </a>
           </p>
         </div>
         <div>
@@ -69,11 +80,6 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/signup" className="text-sm text-ink-soft transition-colors hover:text-ink">
-                Contact via in-app feedback
-              </Link>
-            </li>
           </ul>
         </div>
       </div>

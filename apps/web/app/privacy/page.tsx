@@ -90,7 +90,19 @@ export default function PrivacyPage() {
       </LegalSection>
       <LegalSection heading="Contact">
         <p>
-          Questions about this policy: use the feedback button inside your ReachFlow workspace — it reaches the person building ReachFlow directly. A public support email will be published here once our domain is live.
+          Questions about this policy: email{" "}
+          <a
+            href="mailto:duttapriyam03@gmail.com"
+            className="underline underline-offset-4 hover:text-ink"
+          >
+            duttapriyam03@gmail.com
+          </a>{" "}
+          or call{" "}
+          <a href="tel:+918276997189" className="underline underline-offset-4 hover:text-ink">
+            +91 82769 97189
+          </a>
+          . ReachFlow is operated by Priyam Dutta, Kolkata, India. We reply within 2 business
+          days.
         </p>
       </LegalSection>
     </LegalLayout>

@@ -5,7 +5,18 @@ import { VERTICAL_SLUGS } from "@/lib/marketing";
 const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://reachflow-indol.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticPages = ["", "/demo", "/pricing", "/changelog", "/privacy", "/terms", "/acceptable-use"];
+  const staticPages = [
+    "",
+    "/demo",
+    "/pricing",
+    "/changelog",
+    "/about",
+    "/contact",
+    "/privacy",
+    "/terms",
+    "/refund",
+    "/acceptable-use",
+  ];
   const landers = Object.keys(VERTICAL_SLUGS).map((slug) => `/for/${slug}`);
 
   return [...staticPages, ...landers].map((path) => ({
