@@ -18,6 +18,21 @@ def test_boot_problems_flag_placeholders():
     assert s.boot_problems() == []
 
 
+def test_unset_cashfree_webhook_secret_is_not_a_boot_problem():
+    # Webhook verification falls back to the secret key when
+    # CASHFREE_WEBHOOK_SECRET is unset, so payments must boot without it.
+    base = dict(
+        app_encryption_key="real-key",
+        jwt_secret="real-secret-that-is-long-enough-123",
+        cashfree_app_id="app-id",
+        cashfree_secret_key="secret-key",
+    )
+    assert Settings(**base, cashfree_webhook_secret="").boot_problems() == []
+
+    problems = Settings(**base, cashfree_webhook_secret="replace_me").boot_problems()
+    assert any("CASHFREE_WEBHOOK_SECRET" in p for p in problems)
+
+
 def test_derived_fields():
     s = Settings(app_env="production", cashfree_env="prod", app_url="https://app.example.com/")
     assert s.is_production

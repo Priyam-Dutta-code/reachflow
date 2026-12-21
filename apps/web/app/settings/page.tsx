@@ -238,7 +238,8 @@ export default function SettingsPage() {
         body: JSON.stringify({ current_password: passwords.current, new_password: passwords.next }),
       });
       setPasswords({ current: "", next: "" });
-      toast("Password changed. Other sessions were signed out.", "success");
+      await reload();
+      toast("Password saved. Other sessions were signed out.", "success");
     } catch (error) {
       toast(error instanceof Error ? error.message : "Change failed.", "error");
     } finally {
@@ -465,20 +466,28 @@ export default function SettingsPage() {
 
         {/* security */}
         <Section title="Security">
+          {user && !user.has_password && (
+            <p className="mb-4 text-sm leading-6 text-muted">
+              You sign in with Google and don&apos;t have a password yet. Set one below if
+              you also want email-and-password login.
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Current password" htmlFor="s_cur">
-              <PasswordInput id="s_cur" autoComplete="current-password" value={passwords.current}
-                             onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} />
-            </Field>
-            <Field label="New password" htmlFor="s_new" hint="At least 8 characters.">
+            {user?.has_password && (
+              <Field label="Current password" htmlFor="s_cur">
+                <PasswordInput id="s_cur" autoComplete="current-password" value={passwords.current}
+                               onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} />
+              </Field>
+            )}
+            <Field label={user?.has_password ? "New password" : "Set a password"} htmlFor="s_new" hint="At least 8 characters.">
               <PasswordInput id="s_new" autoComplete="new-password" value={passwords.next}
                              onChange={(e) => setPasswords({ ...passwords, next: e.target.value })} />
             </Field>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button loading={changingPassword} onClick={() => void changePassword()}
-                    disabled={!passwords.current || !passwords.next}>
-              Change password
+                    disabled={(Boolean(user?.has_password) && !passwords.current) || !passwords.next}>
+              {user?.has_password ? "Change password" : "Set password"}
             </Button>
             <Button
               variant="secondary"
@@ -552,7 +561,11 @@ export default function SettingsPage() {
                 try {
                   await apiFetch("/api/auth/account", {
                     method: "DELETE",
-                    body: JSON.stringify({ password: deletePassword }),
+                    body: JSON.stringify(
+                      user?.has_password
+                        ? { password: deletePassword }
+                        : { confirm_email: deletePassword }
+                    ),
                   });
                   clearAccessToken();
                   await logout().catch(() => {});
@@ -570,12 +583,21 @@ export default function SettingsPage() {
       >
         <p className="text-sm leading-6 text-ink-soft">
           Every lead, campaign, email log, payment record, and stored credential is permanently removed.
-          Type your password to confirm.
+          {user?.has_password
+            ? " Type your password to confirm."
+            : " Type your account email to confirm."}
         </p>
-        <Field label="Password" htmlFor="del_pw" className="mt-4">
-          <PasswordInput id="del_pw" autoComplete="current-password" value={deletePassword}
-                         onChange={(e) => setDeletePassword(e.target.value)} />
-        </Field>
+        {user?.has_password ? (
+          <Field label="Password" htmlFor="del_pw" className="mt-4">
+            <PasswordInput id="del_pw" autoComplete="current-password" value={deletePassword}
+                           onChange={(e) => setDeletePassword(e.target.value)} />
+          </Field>
+        ) : (
+          <Field label="Account email" htmlFor="del_email" className="mt-4">
+            <Input id="del_email" type="email" autoComplete="email" value={deletePassword}
+                   onChange={(e) => setDeletePassword(e.target.value)} />
+          </Field>
+        )}
       </Modal>
     </AppShell>
   );

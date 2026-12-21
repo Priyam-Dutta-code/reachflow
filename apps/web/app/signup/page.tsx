@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { Logo } from "@/components/Logo";
 import { SkipLink } from "@/components/SkipLink";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -80,7 +81,11 @@ function SignupForm() {
           You can change it anytime.
         </p>
 
-        <form className="mt-6 space-y-5" onSubmit={handleSubmit} noValidate>
+        <div className="mt-6">
+          <GoogleSignInButton returnTo="signup" vertical={vertical} />
+        </div>
+
+        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           <VerticalPicker value={vertical} onChange={setVertical} />
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -183,7 +183,10 @@ def _google_error(response: httpx.Response) -> tuple[str, str]:
     return "", ""
 
 
-def exchange_code(code: str, verifier: str) -> dict:
+def exchange_code(code: str, verifier: str, redirect_uri: str | None = None) -> dict:
+    """Redeem an authorization code. ``redirect_uri`` defaults to the
+    Connect Gmail callback; Google sign-in passes its own callback (Google
+    requires it to match the one used in the authorization request)."""
     settings = get_settings()
     try:
         response = httpx.post(
@@ -192,7 +195,7 @@ def exchange_code(code: str, verifier: str) -> dict:
                 "code": code,
                 "client_id": settings.google_client_id,
                 "client_secret": settings.google_client_secret,
-                "redirect_uri": settings.gmail_oauth_redirect_uri,
+                "redirect_uri": redirect_uri or settings.gmail_oauth_redirect_uri,
                 "grant_type": "authorization_code",
                 "code_verifier": verifier,
             },

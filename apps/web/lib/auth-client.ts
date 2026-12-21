@@ -33,6 +33,8 @@ export type ApiUser = {
   onboarded: boolean;
   has_gmail_password: boolean;
   has_gmail_oauth: boolean;
+  has_password: boolean;
+  has_google_signin: boolean;
   gmail_oauth_email: string | null;
   gmail_oauth_connected_at: string | null;
   gmail_reply_detection_available: boolean;

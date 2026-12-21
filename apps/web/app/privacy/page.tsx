@@ -27,6 +27,18 @@ export default function PrivacyPage() {
           modern algorithm (argon2id) and cannot be recovered, only reset.
         </p>
       </LegalSection>
+      <LegalSection heading="Sign in with Google">
+        <p>
+          If you choose &ldquo;Continue with Google&rdquo; on the login or signup page,
+          Google confirms your identity to ReachFlow and shares your name, email address,
+          and a Google account identifier, which we store to recognise your account on
+          future sign-ins. This is identity only: it does <strong>not</strong> give
+          ReachFlow access to your Gmail or any other Google data, and we never see your
+          Google password. Sending email from your Gmail is a separate, explicit step
+          (Connect Gmail, below). You can set a ReachFlow password in Settings at any
+          time and use either sign-in method.
+        </p>
+      </LegalSection>
       <LegalSection heading="Connect Gmail (Google OAuth)">
         <p>
           If you connect Gmail, ReachFlow asks Google for <strong>send-only</strong> access
@@ -66,8 +78,9 @@ export default function PrivacyPage() {
         <p>
           ReachFlow runs on a small set of processors: Vercel (web hosting), Render (API
           hosting), Supabase (Postgres database), Cashfree (payments), and — only when you use
-          the relevant feature — Groq (AI drafting), Google (your own Gmail for sending, and
-          optionally Maps data), Apollo (optional lead enrichment), and Umami (privacy-first,
+          the relevant feature — Groq (AI drafting), Google (sign-in identity, your own
+          Gmail for sending, and optionally Maps data), Apollo (optional lead enrichment),
+          and Umami (privacy-first,
           cookie-free usage analytics). We do not sell personal data.
         </p>
       </LegalSection>

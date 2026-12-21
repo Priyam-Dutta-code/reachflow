@@ -10,7 +10,16 @@ Email verification gates sending (Phase 4 pipeline), not exploring.
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -31,7 +40,7 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     TokenPayload,
 )
-from app.services import auth_service, mailer
+from app.services import auth_service, gmail_oauth, google_signin, mailer
 from app.services.users import update_sensitive_fields, user_dict
 from app.services.verticals import default_plan_key, get_plan
 
@@ -136,6 +145,98 @@ def login(
     )
     logger.info("user logged in", extra={"event": "auth_login"})
     return _token_response(user, refresh_token, response)
+
+
+# ── Continue with Google (identity-only OAuth) ────────────────────────
+# Separate flow from Connect Gmail: openid/email/profile scopes, distinct
+# state purpose and callback path. The callback sets the same refresh
+# cookie as password login and redirects into the app; AuthProvider then
+# restores the session via /refresh. Errors redirect back to the login /
+# signup page with ?google=error&reason=… for a friendly toast.
+
+
+class GoogleStartRequest(BaseModel):
+    return_to: str = Field(default="login", max_length=20)
+    next: str = Field(default="", max_length=300)
+    vertical: str = Field(default="", max_length=80)
+
+
+@router.get("/google/status")
+def google_status():
+    return {"configured": google_signin.is_configured()}
+
+
+@router.post("/google/start")
+def google_start(body: GoogleStartRequest, request: Request):
+    enforce_rate_limit(request, "google_signin_start", limit=20, window_seconds=300)
+    try:
+        url = google_signin.build_authorization_url(body.return_to, body.next, body.vertical)
+    except google_signin.GoogleSignInError as exc:
+        raise HTTPException(
+            503,
+            {
+                "message": "Google sign-in isn't configured on this server yet. "
+                "Use email and password instead.",
+                "reason": exc.code,
+            },
+        ) from exc
+    return {"authorization_url": url}
+
+
+def _google_error_landing(return_to: str, reason: str) -> RedirectResponse:
+    app_url = get_settings().app_url.rstrip("/")
+    page = "/signup" if return_to == "signup" else "/login"
+    return RedirectResponse(
+        f"{app_url}{page}?google=error&reason={reason}", status_code=303
+    )
+
+
+@router.get("/google/callback")
+def google_callback(
+    request: Request,
+    code: str | None = Query(default=None),
+    state: str | None = Query(default=None),
+    error: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    # Rate-limit by IP: this endpoint is public (state is the credential).
+    enforce_rate_limit(request, "google_signin_callback", limit=20, window_seconds=300)
+    try:
+        parsed = google_signin.parse_state(state or "")
+    except google_signin.GoogleSignInError as exc:
+        return _google_error_landing("login", exc.code)
+
+    return_to = parsed["return_to"]
+    if error or not code:
+        reason = "access_denied" if error == "access_denied" else "missing_code"
+        return _google_error_landing(return_to, reason)
+
+    try:
+        tokens = google_signin.exchange_code(code, parsed["verifier"])
+        userinfo = gmail_oauth.fetch_userinfo(tokens.get("access_token") or "")
+        user, created = google_signin.resolve_user(db, userinfo, parsed["vertical"])
+    except google_signin.GoogleSignInError as exc:
+        db.rollback()
+        logger.warning("google sign-in callback failed: %s", exc.code)
+        return _google_error_landing(return_to, exc.code)
+
+    refresh_token = auth_service.create_session(
+        db, user, user_agent=request.headers.get("user-agent", ""), ip=client_ip(request)
+    )
+    logger.info(
+        "user signed in via google",
+        extra={"event": "google_signin_register" if created else "google_signin_login"},
+    )
+    app_url = get_settings().app_url.rstrip("/")
+    if created:
+        destination = "/onboarding"
+        if parsed["vertical"]:
+            destination += f"?vertical={parsed['vertical']}"
+    else:
+        destination = parsed["next"] or "/dashboard"
+    response = RedirectResponse(f"{app_url}{destination}", status_code=303)
+    _set_refresh_cookie(response, refresh_token)
+    return response
 
 
 @router.post("/refresh")
@@ -251,7 +352,11 @@ def change_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if not verify_password(current_user.password_hash, body.current_password):
+    # Google-only accounts set their first password here; the authenticated
+    # session is the proof. Accounts with a password must prove it.
+    if current_user.password_hash and not verify_password(
+        current_user.password_hash, body.current_password
+    ):
         raise HTTPException(401, "Current password is incorrect.")
     policy_error = validate_password_policy(body.new_password)
     if policy_error:
@@ -330,7 +435,10 @@ def test_integrations(
 
 
 class DeleteAccountRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=200)
+    # Password accounts confirm with their password; Google-only accounts
+    # (no password set) confirm by typing their account email.
+    password: str = Field(default="", max_length=200)
+    confirm_email: str = Field(default="", max_length=255)
 
 
 @router.delete("/account")
@@ -341,8 +449,11 @@ def delete_account(
     db: Session = Depends(get_db),
 ):
     """Gated full deletion (Phase 8 Settings security section)."""
-    if not verify_password(current_user.password_hash, body.password):
-        raise HTTPException(401, "Password is incorrect.")
+    if current_user.password_hash:
+        if not verify_password(current_user.password_hash, body.password):
+            raise HTTPException(401, "Password is incorrect.")
+    elif body.confirm_email.strip().lower() != current_user.email.lower():
+        raise HTTPException(401, "Type your account email to confirm deletion.")
 
     from app.db.models import (
         AuthSession,

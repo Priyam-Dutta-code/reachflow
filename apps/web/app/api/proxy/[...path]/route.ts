@@ -70,9 +70,18 @@ async function proxyRequest(request: NextRequest, path: string[]) {
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const body = hasBody ? await request.text() : undefined;
 
-  // "follow" matters: Next normalizes away trailing slashes, FastAPI 307s
-  // them back — the proxy must resolve that hop server-side, or the browser
-  // would chase the redirect straight to the internal API host.
+  // OAuth callbacks answer with a 303 into the web app (Google sign-in also
+  // sets the refresh cookie on that response). Those redirects must reach
+  // the browser untouched: following them server-side would swallow the
+  // Set-Cookie and leave the browser sitting on the callback URL.
+  const joinedPath = path.join("/");
+  const isOAuthCallback =
+    joinedPath === "api/auth/google/callback" ||
+    joinedPath === "api/integrations/gmail/callback";
+
+  // "follow" matters elsewhere: Next normalizes away trailing slashes,
+  // FastAPI 307s them back — the proxy must resolve that hop server-side,
+  // or the browser would chase the redirect straight to the internal API host.
   let upstream: Response;
   try {
     upstream = await fetch(targetUrl, {
@@ -80,7 +89,7 @@ async function proxyRequest(request: NextRequest, path: string[]) {
       headers,
       body,
       cache: "no-store",
-      redirect: "follow",
+      redirect: isOAuthCallback ? "manual" : "follow",
     });
   } catch {
     // Backend unreachable (deploying / cold start / down): answer with a

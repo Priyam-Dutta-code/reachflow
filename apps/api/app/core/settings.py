@@ -2,7 +2,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import computed_field, field_validator
+from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDERS = {"", "replace_me", "changeme", "change_me"}
@@ -60,6 +60,13 @@ class Settings(BaseSettings):
     # Exact redirect URI registered in Google Cloud. Empty = derive
     # {APP_URL}/api/proxy/api/integrations/gmail/callback (web proxy path).
     google_redirect_uri: str = ""
+    # "Continue with Google" sign-in reuses the same OAuth client with
+    # identity-only scopes. Its callback is a different path, so this exact
+    # URI must ALSO be registered in Google Cloud. Empty = derive
+    # {APP_URL}/api/proxy/api/auth/google/callback (web proxy path).
+    google_signin_redirect_uri_override: str = Field(
+        default="", validation_alias="GOOGLE_SIGNIN_REDIRECT_URI"
+    )
     google_maps_api_key: str = ""
     apollo_api_key: str = ""
     cashfree_app_id: str = ""
@@ -134,6 +141,19 @@ class Settings(BaseSettings):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def google_signin_configured(self) -> bool:
+        # Same OAuth client as Connect Gmail; identity-only scopes.
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def google_signin_redirect_uri(self) -> str:
+        if self.google_signin_redirect_uri_override.strip():
+            return self.google_signin_redirect_uri_override.strip()
+        return f"{self.app_url.rstrip('/')}/api/proxy/api/auth/google/callback"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_user and self.smtp_password)
 
@@ -167,7 +187,11 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET is not set")
         elif len(self.jwt_secret) < 32:
             problems.append("JWT_SECRET is too short (use 32+ random characters)")
-        if self.payments_enabled and self.cashfree_webhook_secret.strip().lower() in PLACEHOLDERS:
+        # An unset webhook secret is fine: verification falls back to the
+        # Cashfree secret key (see config_warnings). Only a non-empty
+        # placeholder value is a boot problem.
+        webhook_secret = self.cashfree_webhook_secret.strip().lower()
+        if self.payments_enabled and webhook_secret and webhook_secret in PLACEHOLDERS:
             problems.append("CASHFREE_WEBHOOK_SECRET is a placeholder")
         if self.is_production:
             if self.payments_enabled and self.cashfree_env != "PROD":
