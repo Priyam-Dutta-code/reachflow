@@ -42,7 +42,9 @@ class ResetPasswordRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(min_length=1, max_length=200)
+    # Optional: Google-only accounts have no current password to prove;
+    # the router requires it whenever a password is set.
+    current_password: str = Field(default="", max_length=200)
     new_password: str = Field(min_length=1, max_length=200)
 
 

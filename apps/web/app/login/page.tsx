@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { Logo } from "@/components/Logo";
 import { SkipLink } from "@/components/SkipLink";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -29,8 +30,11 @@ function LoginForm() {
       <Card className="w-full p-5 shadow-pop sm:p-8">
 <Logo />
         <h1 className="mt-6 font-display text-2xl font-semibold text-ink">Log in</h1>
+        <div className="mt-6">
+          <GoogleSignInButton returnTo="login" next={searchParams.get("next") || ""} />
+        </div>
         <form
-          className="mt-6 space-y-4"
+          className="space-y-4"
           noValidate
           onSubmit={async (event) => {
             event.preventDefault();

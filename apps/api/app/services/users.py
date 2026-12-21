@@ -127,6 +127,7 @@ def update_sensitive_fields(
         "gmail_oauth_email", "gmail_oauth_refresh_token", "gmail_oauth_access_token",
         "gmail_oauth_access_token_expires_at", "gmail_oauth_scopes",
         "gmail_oauth_connected_at",
+        "google_sub", "google_linked_at",
     }
     for field, value in fields.items():
         if field in protected:
@@ -199,6 +200,10 @@ def user_dict(user: User) -> dict:
         # legacy app-password fallback (see docs/GMAIL_OAUTH.md).
         "gmail_reply_detection_available": bool(user.gmail_password),
         "has_groq_api_key": bool(user.groq_api_key),
+        # Sign-in methods, so Settings can adapt password/delete gating
+        # for Google-only (passwordless) accounts.
+        "has_password": bool(user.password_hash),
+        "has_google_signin": bool(user.google_sub),
         "subscription_end": str(user.subscription_end) if user.subscription_end else None,
         "billing_period_start": str(user.billing_period_start) if user.billing_period_start else None,
         "missing_setup": missing_setup,

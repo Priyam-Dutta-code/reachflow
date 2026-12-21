@@ -24,8 +24,13 @@ class User(Base):
     id               = Column(String, primary_key=True, default=_new_id)
     email            = Column(String, unique=True, nullable=False, index=True)
     name             = Column(String)
-    password_hash    = Column(String)                 # Phase 3 (argon2id)
+    password_hash    = Column(String)                 # Phase 3 (argon2id); NULL = Google-only account
     email_verified_at = Column(DateTime)              # Phase 3
+    # "Continue with Google" identity (OIDC subject). Unique when set;
+    # NULL for password-only accounts. Distinct from the Gmail OAuth
+    # connection below — signing in never grants mail-sending access.
+    google_sub       = Column(String, unique=True, index=True)
+    google_linked_at = Column(DateTime)
     vertical         = Column(String, default="business_growth")
     plan             = Column(Enum(PlanType), default=PlanType.free)
     plan_key         = Column(String, default="business_growth_starter")
