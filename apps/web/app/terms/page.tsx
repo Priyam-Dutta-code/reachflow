@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { LegalLayout, LegalSection } from "@/components/marketing/LegalLayout";
 
@@ -40,7 +41,11 @@ export default function TermsPage() {
           credits stay intact. Credit top-ups add send credits without changing your plan. Plan
           entitlements are described on the pricing page. Fees already paid are non-refundable
           except where required by law; if a payment succeeds but your plan does not update,
-          contact us and we will fix or refund it.
+          contact us and we will fix or refund it. See our{" "}
+          <Link href="/refund" className="underline underline-offset-4 hover:text-ink">
+            Refund &amp; Cancellation Policy
+          </Link>{" "}
+          for details. ReachFlow is operated by Priyam Dutta, Kolkata, India.
         </p>
       </LegalSection>
       <LegalSection heading="Suspension">
